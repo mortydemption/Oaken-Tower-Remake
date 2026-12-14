@@ -1,0 +1,13 @@
+#relayText {
+  box-sizing: border-box;
+  width: 100%;
+  color: #ffda92;
+  padding: 12px 7px;
+  background: #091723;
+  border: 1px solid #ad8753;
+  font: 16px monospace;
+}
+#relayText ~ button,
+.voyage .outcome + .outcome {
+  margin-top: 9px;
+}

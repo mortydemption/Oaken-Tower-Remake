@@ -437,7 +437,7 @@ function seaCamp(a, sel = -1, r = null) {
   $("#seaBack").onclick = seaHub;
   $("#seaFight").onclick = () => seaFight(a);
 }
-function seaFight(a) {
+function seaFight(a, callback) {
   const g = seaGame(a),
     run = trial(g),
     start = setup(g);
@@ -470,6 +470,7 @@ function seaFight(a) {
   function finish() {
     if (done || !scene.isConnected) return;
     done = true;
+    if (callback) return callback(run);
     seaSettle(a, run);
     fx(run.win ? "win" : "loss");
     if (seaSave(a)) seaCamp(a, -1, run);

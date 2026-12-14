@@ -759,6 +759,45 @@ cases[34] = async (p, tap) => {
   assert(await p.evaluate(() => !seaStore()));
 };
 
+cases[35] = async (p, tap) => {
+  const data = await p.evaluate(() => {
+    const before = JSON.stringify(profileRead().data);
+    let best;
+    for (let seed = 0; seed < 30; seed++) {
+      const code = relayCode(seed, ["0", "0"]),
+        r = readRelay(code);
+      const final = trial(seaGame(relayGame(seed, r.steps, 2)));
+      if (final.win) best = code;
+    }
+    for (const bad of [
+      best + "X",
+      best.replace("B1", "B2"),
+      relayCode(0, ["099"]),
+      relayCode(0, ["000"]),
+    ]) {
+      try {
+        readRelay(bad);
+        throw Error("accepted");
+      } catch (e) {
+        if (e.message === "accepted") throw e;
+      }
+    }
+    return { before, best };
+  });
+  await tap("#history");
+  await tap("#seaLink");
+  await tap("#relay");
+  await p.fill("#relayText", data.best);
+  await tap("#importRelay");
+  await tap("#watchRelay");
+  await tap("#finishSea");
+  assert.equal(await p.inputValue("#relayText"), data.best);
+  assert.equal(
+    await p.evaluate(() => JSON.stringify(profileRead().data)),
+    data.before,
+  );
+};
+
 (async () => {
   const browser = await (process.env.WEBKIT ? webkit : chromium).launch();
   try {
