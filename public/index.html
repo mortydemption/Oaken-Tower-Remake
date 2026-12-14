@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#09141a" />
     <meta
       name="description"
-      content="Соберите пояс из древних рун, переживите три главы и победите Теневого короля. Тактическая игра для одного игрока."
+      content="Соберите снаряжение, переживите три главы и победите Теневого короля. Тактическая игра для одного игрока."
     />
     <title>Руносвет · Корона пепла</title>
     <link rel="icon" href="icon.svg" />
@@ -29,7 +29,7 @@
           <button id="enter" class="gold">Начать поход</button>
           <button id="daily">Испытание дня</button>
           <div class="subbuttons">
-            <button id="archive">Справочник</button><i></i
+            <button id="archive">Книга предметов</button><i></i
             ><button id="history">Летопись</button>
           </div>
         </div>
@@ -51,37 +51,52 @@
           </div>
         </div>
       </header>
-      <section id="arena">
-        <div class="field">
-          <div id="chapter"></div>
-          <div class="unit" id="hero">
-            <div class="stats"></div>
-            <div class="actor"></div>
-          </div>
-          <div class="unit" id="monster">
-            <div class="stats"></div>
-            <div class="actor"></div>
-          </div>
-          <canvas id="magic"></canvas>
+      <div id="workbench">
+        <div id="expedition">
+          <section id="arena">
+            <div class="field">
+              <div id="chapter"></div>
+              <div class="unit" id="hero">
+                <div class="stats"></div>
+                <canvas class="actor" width="512" height="418"></canvas>
+              </div>
+              <div class="unit" id="monster">
+                <div class="stats"></div>
+                <canvas class="actor" width="512" height="418"></canvas>
+              </div>
+              <canvas id="magic"></canvas>
+            </div>
+          </section>
+          <main id="loadout">
+            <div class="inventory">
+              <h2 id="title"></h2>
+              <div id="resonance"></div>
+              <button id="manual" aria-label="Справка о снаряжении">?</button>
+            </div>
+            <div class="rack">
+              <div id="slots"></div>
+              <section id="keepsakes">
+                <h3>Артефакты</h3>
+                <div id="artifacts"></div>
+              </section>
+            </div>
+            <div id="bonds"></div>
+            <div class="command">
+              <div id="guide"></div>
+              <div id="play"></div>
+            </div>
+          </main>
         </div>
-      </section>
-      <main class="wrap">
-        <div class="belt">
-          <div class="inventory">
-            <h2 id="title"></h2>
-            <div id="bonus"></div>
-          </div>
-          <div id="slots"></div>
-          <div id="play"></div>
-        </div>
-        <div id="guide"></div>
         <section id="shop"></section>
-      </main>
+      </div>
     </div>
     <dialog></dialog>
     <aside role="status"></aside>
     <script src="core.js"></script>
+    <script src="equipment.js"></script>
+    <script src="motion.js"></script>
     <script src="realm.js"></script>
+    <script src="audio.js"></script>
     <script src="ui.js"></script>
   </body>
 </html>

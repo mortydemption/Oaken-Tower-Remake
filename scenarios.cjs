@@ -21,31 +21,34 @@ const { chromium } = require(process.cwd() + "/node_modules/playwright"),
     const shop = await p.evaluate(() => s.shop);
     await p.click(".logo");
     await p.click("#enter");
-    assert.equal(await p.evaluate(() => s.gold), 10);
+    if (await p.locator("#class0").isVisible()) await p.click("#class0");
+    assert.equal(await p.evaluate(() => s.gold), 12);
     await p.click(".logo");
     await p.click("#daily");
     await p.click("dialog .gold");
     assert.deepEqual(await p.evaluate(() => s.shop), shop);
     await p.click(".logo");
     await p.click("#enter");
+    if (await p.locator("#class0").isVisible()) await p.click("#class0");
     await p.click('[data-buy="0"]');
     await p.click("#undo");
-    assert.equal(await p.evaluate(() => s.gold), 10);
+    assert.equal(await p.evaluate(() => s.gold), 12);
     await p.locator(".slot").first().dragTo(p.locator(".slot").nth(3));
-    assert.equal(await p.evaluate(() => s.slots[3]?.id), 0);
+    assert.equal(await p.evaluate(() => s.slots[3]?.id), 32);
     await p.evaluate(() => {
       s.round = 8;
       s.gold = 10;
-      s.slots = [0, 5, 12, 21, 19, 24].map((id) => ({ id, l: 1 }));
-      s.shop = [16, 22, 25, 31];
+      s.slots = [0, 5, 12, 21, 19, 24, 44, 53].map((id) => ({ id, l: 1 }));
+      s.shop = [16, 22, 25, 31, 67];
       draw();
     });
     await p.click('[data-buy="2"]');
     await p.click(".exchange:nth-last-child(1)");
-    assert.equal(await p.evaluate(() => s.slots[5].id), 25);
+    assert.equal(await p.evaluate(() => s.slots[7].id), 25);
     await p.waitForTimeout(750);
     await p.screenshot({ path: "/tmp/ch2.jpg" });
     await p.click("#sound");
+    await p.click("#close");
     await p.click("#fight");
     await p.waitForTimeout(3330);
     await p.screenshot({ path: "/tmp/ch2-battle.jpg" });
@@ -53,6 +56,7 @@ const { chromium } = require(process.cwd() + "/node_modules/playwright"),
     await p.click(".logo");
     await p.click("dialog .gold");
     await p.click("#enter");
+    if (await p.locator("#class0").isVisible()) await p.click("#class0");
     await p.evaluate(() => {
       s.round = 11;
       draw();
@@ -64,7 +68,7 @@ const { chromium } = require(process.cwd() + "/node_modules/playwright"),
     await p.emulateMedia({ reducedMotion: "reduce" });
     await p.evaluate(() => {
       s = fresh();
-      s.slots = [17, 24, 10, 19, 31, 5].map((id) => ({ id, l: 3 }));
+      s.slots = [17, 24, 10, 19, 31, 5, 14, 1].map((id) => ({ id, l: 3 }));
       draw();
     });
     for (let round = 1; round <= 12; round++) {
@@ -81,7 +85,7 @@ const { chromium } = require(process.cwd() + "/node_modules/playwright"),
       assert.equal(result.round, round);
       assert.equal(result.act, "act" + Math.floor((round - 1) / 4));
       assert.equal(result.stage, round < 12 ? "reward" : "won");
-      assert.equal(await p.locator(".breakdown tbody tr").count(), 6);
+      assert.equal(await p.locator(".breakdown tbody tr").count(), 8);
       if (round < 12) await p.locator("dialog > button").first().click();
     }
     await p.getByText("В главное меню", { exact: true }).click();
@@ -89,7 +93,7 @@ const { chromium } = require(process.cwd() + "/node_modules/playwright"),
     assert.equal(await p.locator(".record").count(), 1);
     await p.click("#close");
     await p.click("#archive");
-    assert.equal(await p.locator("#book details").count(), 32);
+    assert.equal(await p.locator("#book details").count(), 80);
     assert.deepEqual(errors, []);
     console.log(
       "Daily, independent saves, drag/drop, exchange, audio, combat and menus OK",

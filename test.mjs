@@ -1,10 +1,12 @@
 import fs from "node:fs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-const { fresh, setup, tick, roll, items } = Function(
-  fs.readFileSync("public/core.js", "utf8") +
-    ";return {fresh,setup,tick,roll,items}",
-)();
+const { fresh, setup, tick, roll, items, links, migrate, relicLevel, embark } =
+  Function(
+    fs.readFileSync("public/core.js", "utf8") +
+      fs.readFileSync("public/equipment.js", "utf8") +
+      ";return {fresh,setup,tick,roll,items,links,migrate,relicLevel,embark}",
+  )();
 
 function at(ids, time) {
   const s = fresh();
@@ -40,12 +42,44 @@ assert.equal(at([0, 30, 9], 33).event.hit, 26);
 assert.equal(at([31], 72).event.hit, 36);
 assert.equal(at([5, 21], 28).b.ready[0], 29);
 assert.equal(at([21, 5], 28).b.ready[1], 29);
-for (let id = 0; id < items.length; id++) {
+for (let id = 0; id < 64; id++) {
   const { b } = at([id], items[id][3]);
   assert.equal(b.totals[0].casts, 1);
   assert(Number.isFinite(b.enemy + b.hp + b.shield + b.poison));
 }
-const daily = { ...fresh(), daily: "test", seed: 1 };
+assert.equal(items.length, 80);
+assert.deepEqual(
+  links(fresh()).map((x) => x.k),
+  [0, 7],
+);
+assert.equal(at([null, null, null, 32, 52], 27).event.hit, 11);
+assert.equal(at([32, null, null, null, 52], 27).event.hit, 17);
+assert.equal(at([39, 57], 29).event.hit, 35);
+assert.equal(at([null, null, null, 32, 13], 28).event.hit, 0);
+assert.equal(setup(embark(1)).shield, 14);
+assert.deepEqual(
+  links(embark(2)).map((x) => x.k),
+  [8],
+);
+const old = migrate({
+  ...fresh(),
+  slots: [{ id: 2, l: 2 }, null, null, null, null, null],
+  shop: [0, 1, 2, 3],
+  relics: undefined,
+});
+assert.deepEqual(
+  [old.slots.length, old.slots[0].l, old.shop.length, old.relics.length],
+  [8, 2, 5, 2],
+);
+for (let id = 64; id < 80; id++) {
+  const game = embark(0);
+  game.relics[0] = { id, l: 3 };
+  const battle = setup(game);
+  assert.equal(battle.build.relic[id - 64], 3);
+  for (let j = 0; j < 60; j++) tick(game, battle);
+  assert(Number.isFinite(battle.enemy + battle.hp + battle.shield));
+}
+const daily = { ...fresh(), hero: 0, daily: "test", seed: 1 };
 const clone = structuredClone(daily);
 // Haste must never produce a self-sustaining loop between the book and Echo.
 {
@@ -58,7 +92,7 @@ const clone = structuredClone(daily);
 }
 for (let i = 0; i < 20; i++) assert.deepEqual(roll(daily), roll(clone));
 assert.equal(at([5, 4, 21], 1).b.shield, 3);
-assert.equal(at([0, 1, 3], 30).event.burn, 4);
+assert.equal(at([0, 1, 3], 30).event.burn, 9);
 assert.equal(at([9, 24, 25], 157).b.poison, 12);
 assert.equal(at([28, 29, 31], 25).event.hit, 20);
 function simulate(s) {
@@ -67,33 +101,47 @@ function simulate(s) {
   assert(b.turn <= 400 && b.hp >= 0 && b.enemy >= 0);
   return b;
 }
-for (let mode of ["random", "upgrade", "poison", "fire", "ice", "ether"]) {
+for (let mode of [
+  "random",
+  "upgrade",
+  "poison",
+  "fire",
+  "ice",
+  "ether",
+  "weapon",
+  "armour",
+]) {
+  const wins = [0, 0, 0];
   let results = Array(13).fill(0);
   let seed = 28789;
   const rand = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   for (let run = 0; run < 1000; run++) {
     let s = {
-      ...fresh(),
+      ...embark(run % 3),
       daily: "test",
       seed: Math.imul(run + 42, 2654435761) >>> 0,
     };
+    if (run % 2) s.shop = roll(s);
     while (s.lives && s.round <= 12) {
       for (let j = 0; j < 8; j++) {
+        const row = (n) => (n >= 64 ? s.relics : s.slots);
         let options = s.shop.filter(
           (n) =>
             n !== null &&
             s.gold >= items[n][2] &&
-            (s.slots.some((x) => x && x.id === n && x.l < 3) ||
-              (s.slots.includes(null) && !s.slots.some((x) => x?.id === n))),
+            (row(n).some((x) => x && x.id === n && x.l < 3) ||
+              (row(n).includes(null) && !row(n).some((x) => x?.id === n))),
         );
         if (mode === "random") options.sort(() => rand() - 0.5);
         else options.sort((a, b) => score(b) - score(a));
         function score(n) {
           return (
-            (["fire", "ice", "poison", "ether"].indexOf(mode) === ((n >> 2) & 3)
+            (["fire", "ice", "poison", "ether", "weapon", "armour"].indexOf(
+              mode,
+            ) === (n < 32 ? (n >> 2) & 3 : n < 48 ? 4 : n < 64 ? 5 : 6)
               ? 10
-              : 0) + Number(s.slots.some((x) => x?.id === n))
+              : 0) + Number(row(n).some((x) => x?.id === n))
           );
         }
         if (!options.length) {
@@ -103,15 +151,15 @@ for (let mode of ["random", "upgrade", "poison", "fire", "ice", "ether"]) {
           continue;
         }
         let id = options[0],
-          x = s.slots.find((x) => x?.id === id);
+          x = row(id).find((x) => x?.id === id);
         if (x) x.l++;
-        else s.slots[s.slots.indexOf(null)] = { id, l: 1 };
+        else row(id)[row(id).indexOf(null)] = { id, l: 1 };
         s.gold -= items[id][2];
         s.shop[s.shop.indexOf(id)] = null;
       }
       let b = simulate(s);
       if (b.hp) {
-        s.gold += 6 + 3 * s.perks.includes(2);
+        s.gold += 8 + 2 * relicLevel(s, 76) + 3 * s.perks.includes(2);
         if (s.round % 3 === 0) {
           const opts = [0, 1, 2, 3, 4, 5]
             .filter((i) => !s.perks.includes(i))
@@ -122,13 +170,14 @@ for (let mode of ["random", "upgrade", "poison", "fire", "ice", "ether"]) {
         s.round++;
       } else {
         s.lives--;
-        s.gold += 4 + 3 * s.perks.includes(2);
+        s.gold += 5 + 2 * relicLevel(s, 76) + 3 * s.perks.includes(2);
       }
       s.shop = roll(s);
     }
     results[s.round - 1]++;
+    if (s.round === 13) wins[s.hero]++;
   }
-  console.log(mode, results);
+  console.log(mode, results[12], wins);
 }
 if (process.argv.includes("--sim")) process.exit();
 const browser = await chromium.launch();
@@ -142,9 +191,10 @@ try {
     page.on("pageerror", (e) => errors.push(e));
     await page.goto(process.env.GAME_URL || "http://localhost:4173");
     await page.tap("#enter");
+    await page.tap("#class0");
     await page.locator(".filled").first().hover();
     assert(await page.locator("#tip").isVisible());
-    assert.match(await page.innerText("#tip"), /Горение/);
+    assert.match(await page.innerText("#tip"), /Стальной меч/);
     for (const el of await page.locator(".inspect").all()) {
       await el.hover();
       const box = await page.locator("#tip").boundingBox();
@@ -157,7 +207,7 @@ try {
       );
     }
     await page.tap(".inspect");
-    assert.equal(await page.evaluate(() => s.gold), 10);
+    assert.equal(await page.evaluate(() => s.gold), 12);
     await page.tap("#close");
     await page.tap('[data-buy="0"]');
     await page.tap('[data-buy="1"]');
@@ -198,8 +248,8 @@ try {
     await page.tap("#menu");
     await page.getByText("Начать заново", { exact: true }).tap();
     await page.tap("dialog .gold");
-    await page.getByText("Эфир · Полярис и Эхо", { exact: true }).tap();
-    assert.equal(await page.evaluate(() => s.slots[1].id), 13);
+    await page.tap("#class2");
+    assert.equal(await page.evaluate(() => s.slots[1].id), 57);
     assert.deepEqual(errors, []);
     console.log(width, "passed");
   }

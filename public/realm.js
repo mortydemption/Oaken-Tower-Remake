@@ -19,9 +19,10 @@ function storage(key, fallback) {
 function dailyState() {
   const date = dayId();
   const prev = storage("rvDay", null);
-  if (prev?.daily === date) return prev;
+  if (prev?.daily === date) return migrate(prev);
   const game = fresh();
   game.daily = date;
+  game.hero = Number(date.replaceAll("-", "")) % 3;
   game.seed = Number(date.replaceAll("-", ""));
   const pair = [
     [0, 1],
@@ -34,6 +35,7 @@ function dailyState() {
   ][game.seed % 7];
   game.slots[0].id = pair[0];
   game.slots[1].id = pair[1];
+  game.slots[4] = null;
   game.shop = roll(game);
   return game;
 }
@@ -45,7 +47,7 @@ function remember() {
     won: s.stage === "won",
     round: s.round,
     lives: s.lives,
-    slots: s.slots,
+    slots: s.slots.concat(s.relics || []),
   });
   try {
     localStorage.rvHistory = JSON.stringify(ledger.slice(0, 40));
@@ -94,10 +96,9 @@ function goHome() {
   } catch {}
   save();
   const normal = storage("runosvet", fresh());
-  $("#enter").textContent =
-    normal.round > 1 || normal.gold !== 10 || normal.lives !== 3
-      ? "Продолжить · " + normal.round + "/12"
-      : "Начать поход";
+  $("#enter").textContent = !normal.unclaimed
+    ? "Продолжить · " + normal.round + "/12"
+    : "Начать поход";
   $(".togglesound").innerHTML = icon(sound ? "sound" : "mute");
   $("#game").hidden = true;
   $("#home").hidden = false;
@@ -109,7 +110,7 @@ function playMode(game) {
   $("#game").hidden = false;
   sel = -1;
   undo = null;
-  s = game;
+  s = migrate(game);
   try {
     sessionStorage.mode = s.daily ? "daily" : "story";
   } catch {}
@@ -123,7 +124,11 @@ function initRealm() {
     $("#sound").click();
     $(".togglesound").innerHTML = $("#sound").innerHTML;
   };
-  $("#enter").onclick = () => playMode(storage("runosvet", fresh()));
+  $("#enter").onclick = () => {
+    const game = storage("runosvet", fresh());
+    if (game.unclaimed) reset(true);
+    else playMode(game);
+  };
   $("#daily").onclick = () => {
     const game = dailyState();
     const done = ["won", "lost"].includes(game.stage);
@@ -184,7 +189,7 @@ function drawChapter() {
     "</small><strong>" +
     chapters[act] +
     "</strong>";
-  $("#monster .actor").classList.toggle("beast", b.k >= 6);
+  pose(true);
 }
 function homeParticles() {
   if (reduce.matches) return;
@@ -273,18 +278,9 @@ function undoTrade() {
 const effects = [];
 let animating = false;
 function castFX(id) {
+  spellSound(id);
   if (reduce.matches) return;
   const reverse = id === -1;
-  const el = reverse ? "#monster" : "#hero";
-  if (id >= -1)
-    $(el + " .actor").animate(
-      [
-        { translate: "0" },
-        { translate: (reverse ? "-" : "") + "12% 0", offset: 0.34 },
-        { translate: "0" },
-      ],
-      { duration: 380 / Math.sqrt(s.speed), easing: "ease-out" },
-    );
   effects.push({
     id,
     at: performance.now(),
@@ -295,7 +291,7 @@ function castFX(id) {
         ? "#69dbff"
         : id === -3
           ? "#80ff91"
-          : colors[school(id)],
+          : hue(id),
     angle: Math.random() * 6.28,
   });
   if (!animating) {
@@ -330,7 +326,7 @@ function renderFX(time) {
     const rev = e.id === -1,
       lightning = [12, 31].includes(e.id);
     const end = rev ? 0.22 : 0.78,
-      start = rev ? 0.74 : 0.28;
+      start = rev ? 0.72 : Math.min(0.48, 0.22 + (0.23 * h) / w);
     const p = Math.min(1, t / (lightning ? 0.14 : 0.4));
     const x = w * (start + (end - start) * p),
       y = h * (0.56 - 0.12 * Math.sin(p * Math.PI));
@@ -367,6 +363,14 @@ function renderFX(time) {
       ctx.restore();
       continue;
     }
+    if (
+      (rev && [1, 2, 4, 6, 9].includes(b.k)) ||
+      (weapon(e.id) && !ranged(e.id))
+    ) {
+      blade(ctx, w, h, t, rev, e.color);
+      ctx.restore();
+      continue;
+    }
     if (lightning && t < 0.6) {
       ctx.strokeStyle = e.color;
       ctx.shadowColor = e.color;
@@ -388,6 +392,31 @@ function renderFX(time) {
           );
         ctx.stroke();
       }
+    } else if (p < 1 && ranged(e.id)) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(
+        Math.atan2(
+          -0.12 * Math.PI * h * Math.cos(Math.PI * p),
+          w * (end - start),
+        ),
+      );
+      const shaft = Math.min(70, w * 0.094);
+      const tail = ctx.createLinearGradient(-shaft * 2, 0, 0, 0);
+      tail.addColorStop(0, e.color + "00");
+      tail.addColorStop(1, e.color);
+      ctx.fillStyle = tail;
+      ctx.shadowBlur = 9;
+      ctx.shadowColor = e.color;
+      ctx.fillRect(-shaft * 2, -1.6, shaft * 2, 3.2);
+      ctx.fillStyle = "#ffffe3";
+      ctx.fillRect(-shaft, -1, shaft, 2);
+      ctx.beginPath();
+      ctx.moveTo(8, 0);
+      ctx.lineTo(-6, 4);
+      ctx.lineTo(-6, -4);
+      ctx.fill();
+      ctx.restore();
     } else if (p < 1) {
       for (let j = 20; j >= 0; j--) {
         const f = Math.max(0, p - j * 0.013);
@@ -406,10 +435,7 @@ function renderFX(time) {
       if (!e.hit) {
         e.hit = true;
         $(rev ? "#hero .actor" : "#monster .actor").animate(
-          [
-            { filter: "brightness(2.2)", translate: (rev ? "-" : "") + "4% 0" },
-            { filter: "brightness(1)", translate: "0" },
-          ],
+          [{ filter: "brightness(2.2)" }, { filter: "brightness(1)" }],
           180,
         );
       }
@@ -440,11 +466,12 @@ function replaceOffer(i) {
   const id = s.shop[i],
     price = items[id][2];
   modal(
-    "Заменить руну",
+    id >= 64 ? "Заменить артефакт" : "Обменять предмет",
     info(id, 1, -1) +
       "<p>Выберите, что продать. Справа показан остаток золота после обмена.</p>",
   );
-  s.slots.forEach((x, j) => {
+  const row = id >= 64 ? s.relics : s.slots;
+  row.forEach((x, j) => {
     const left = s.gold + salvage(x) - price;
     const el = document.createElement("button");
     el.className = "exchange";
@@ -455,11 +482,11 @@ function replaceOffer(i) {
       takeSnapshot();
       s.gold = left;
       s.shop[i] = null;
-      s.slots[j] = { id, l: 1 };
+      row[j] = { id, l: 1 };
       sel = -1;
       draw();
       fx(850);
-      pulse(j);
+      if (id < 64) pulse(j);
     };
     dialog.append(el);
   });
@@ -497,7 +524,7 @@ function combatTotals() {
     .map((x, i) =>
       x
         ? '<div class="meter" style="--c:' +
-          colors[school(x.id)] +
+          hue(x.id) +
           '">' +
           art(x.id) +
           "<div>" +
@@ -534,40 +561,6 @@ function setupLedger() {
     '</div><div id="log"></div></section>';
   updateMeters();
 }
-function newSFX(freq = 500) {
-  if (!sound || !window.AudioContext) return;
-  ctx ??= new AudioContext();
-  if (ctx.state === "suspended") ctx.resume().catch(() => {});
-  const low = freq <= 180,
-    spell = freq === 400,
-    time = ctx.currentTime;
-  const len = low ? 0.33 : spell ? 0.23 : 0.12;
-  const buffer = ctx.createBuffer(
-    1,
-    Math.round(ctx.sampleRate * len),
-    ctx.sampleRate,
-  );
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-  const noise = ctx.createBufferSource(),
-    filter = ctx.createBiquadFilter(),
-    gain = ctx.createGain();
-  noise.buffer = buffer;
-  filter.type = "lowpass";
-  filter.frequency.setValueAtTime(low ? 900 : spell ? 3200 : 7200, time);
-  filter.frequency.exponentialRampToValueAtTime(
-    low ? 70 : spell ? 300 : 1400,
-    time + len,
-  );
-  gain.gain.setValueAtTime(0.001, time);
-  gain.gain.linearRampToValueAtTime(
-    low ? 0.6 : spell ? 0.18 : 0.105,
-    time + (spell ? 0.06 : 0.007),
-  );
-  gain.gain.exponentialRampToValueAtTime(0.0001, time + len);
-  noise.connect(filter).connect(gain).connect(ctx.destination);
-  noise.start(time);
-}
 function alignmentInfo(k) {
   const count = affinity(s)[k];
   return (
@@ -599,9 +592,9 @@ function showAlignment() {
         "</span>",
     )
     .join("");
-  $(".inventory").append(strip);
+  $("#resonance").append(strip);
   const details = () =>
-    "<p>Три разные руны одной школы на поясе открывают её бонус сразу. Уровень руны не важен.</p>" +
+    "<p>Три руны одной школы в сетке открывают её бонус сразу. Уровень руны не важен.</p>" +
     counts.map((_, k) => alignmentInfo(k)).join("");
   hint(strip, details);
   strip.onclick = () => {

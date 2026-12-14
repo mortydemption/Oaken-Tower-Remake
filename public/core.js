@@ -49,7 +49,7 @@ const items = [
     45,
   ],
   ["Молния", (l) => `${10 * l} урона. Рядом с руной льда — ${16 * l}.`, 4, 27],
-  ["Эхо", (l) => `Копирует руну слева с силой ${echoPower[l]}%.`, 3, 28],
+  ["Эхо", (l) => `Копирует предмет слева с силой ${echoPower[l]}%.`, 3, 28],
   [
     "Гримуар",
     (l) => `${14 * l} урона. Ускоряет соседей на ${sec(12 * l)} с.`,
@@ -145,14 +145,17 @@ const items = [
   ],
   [
     "Перо ночи",
-    (l) => l * 10 + " урона. На краю пояса — " + l * 16 + ".",
+    (l) => l * 10 + " урона. В крайнем столбце — " + l * 16 + ".",
     3,
     25,
   ],
   [
     "Астролябия",
     (l) =>
-      l * 13 + " урона. Ускоряет все остальные руны на " + sec(4 * l) + " с.",
+      l * 13 +
+      " урона. Ускоряет все остальные предметы на " +
+      sec(4 * l) +
+      " с.",
     6,
     44,
   ],
@@ -175,7 +178,7 @@ const items = [
     24,
   ],
 ];
-const school = (id) => (id >> 2) & 3;
+const school = (id) => (id >= 0 && id < 32 ? (id >> 2) & 3 : -1);
 const sec = (t) => String(+(t / 10).toFixed(1)).replace(".", ",");
 const schools = ["Огонь", "Лёд", "Лес", "Эфир"],
   colors = ["#ff975d", "#71caff", "#8ede76", "#c598ff"];
@@ -204,12 +207,12 @@ const traits = [
   "Каждый второй удар на 40% сильнее",
   "Теряя половину здоровья, усиливает удары на 25%",
   "Начинает с 32 щита",
-  "При каждом ударе замедляет ваш пояс на 0,2 с",
+  "При каждом ударе задерживает срабатывание предметов на 0,2 с",
   "Один раз возвращается с 15% здоровья",
 ];
 const perks = [
   ["Бастион", "Начинайте бой с 18 щита."],
-  ["Натиск", "Прямой урон рун выше на 18%."],
+  ["Натиск", "Прямой урон выше на 18%."],
   ["Казна", "После боя получайте ещё 3 монеты."],
   ["Живучесть", "Максимум здоровья +22."],
   ["Искры", "Первая ячейка наносит на 40% больше прямого урона."],
@@ -218,17 +221,35 @@ const perks = [
 function fresh() {
   return {
     round: 1,
+    unclaimed: true,
     lives: 3,
-    gold: 10,
-    slots: [{ id: 0, l: 1 }, { id: 5, l: 1 }, null, null, null, null],
-    shop: [12, 9, 4, 1],
+    gold: 12,
+    slots: [
+      { id: 32, l: 1 },
+      { id: 52, l: 1 },
+      null,
+      null,
+      { id: 0, l: 1 },
+      null,
+      null,
+      null,
+    ],
+    relics: [null, null],
+    shop: [35, 9, 50, 66, 1],
     perks: [],
     locked: false,
     stage: "shop",
     speed: 1,
   };
 }
-const adjacent = (s, i) => [i - 1, i + 1].filter((j) => s.slots[j]);
+const adjacent = (s, i) =>
+  i < 0
+    ? []
+    : [i - 1, i + 1, i ^ 4].filter(
+        (j) =>
+          s.slots[j] &&
+          (j === (i ^ 4) || Math.floor(i / 4) === Math.floor(j / 4)),
+      );
 const icy = (s, i) => adjacent(s, i).some((j) => school(s.slots[j].id) === 1);
 function random(s) {
   if (!s.daily) return Math.random();
@@ -243,14 +264,19 @@ function offers(s) {
   );
 }
 function roll(s) {
-  const picks = [],
-    pool = items
-      .map((_, id) => id)
-      .filter((id) => !s.slots.some((x) => x?.id === id && x.l === 3));
-  while (picks.length < 4) {
-    const owned = pool.filter((id) => s.slots.some((x) => x?.id === id));
-    const list = owned.length && random(s) < 0.255 ? owned : pool;
-    const id = list[Math.floor(random(s) * list.length)];
+  const all = s.slots.concat(s.relics || []).filter(Boolean);
+  const pool = items
+    .map((_, id) => id)
+    .filter((id) => !all.some((x) => x.id === id && x.l >= 3));
+  const picks = [];
+  for (const group of [1, 0, 2, 3, -1]) {
+    const choices = pool.filter((id) =>
+      group === -1 ? id < 64 : category(id) === group,
+    );
+    const owned = choices.filter((id) => all.some((x) => x.id === id));
+    const targets =
+      owned.length && random(s) < (group === 3 ? 0.18 : 0.27) ? owned : choices;
+    const id = targets[Math.floor(random(s) * targets.length)];
     picks.push(id);
     pool.splice(pool.indexOf(id), 1);
   }
@@ -258,7 +284,7 @@ function roll(s) {
 }
 const limit = 400;
 const blessings = [
-  "Горение наносит 4 урона в секунду.",
+  "Горение наносит 9 урона в секунду. Прямой урон рун огня выше на 20%.",
   "В начале боя добавляет 3 щита.",
   "Предел яда повышается с 10 до 12.",
   "Прямой урон рун эфира повышен на 25%.",
@@ -269,17 +295,23 @@ function affinity(s) {
   );
 }
 function setup(s) {
+  const build = prepareBuild(s);
   const harmony = affinity(s).map((n) => n >= 3);
   const r = s.round,
     k = [1, 2, 9, 6, 4, 10, 9, 7, 3, 11, 8, 5][r - 1];
-  const hp = 70 + 2 * (r - 1) + 22 * s.perks.includes(3);
+  const hp =
+    70 +
+    build.relic[5] * 5 * build.schools +
+    2 * (r - 1) +
+    22 * s.perks.includes(3);
   const max = Math.round(
-    (48 + 28 * (r - 1) + 2.15 * r * r) *
-      [1, 1, 1.1, 1.52, 1.12, 1.16, 1.14, 1.38, 1.13, 1.09, 1, 1.2][r - 1],
+    (99 + 42 * (r - 1) + 6.45 * r * r) *
+      [1, 1, 1.1, 1.52, 1.12, 1.16, 1.14, 1.25, 1.13, 1.09, 1, 1.16][r - 1],
   );
   const delay = k === 4 ? 24 : 32;
   return {
     hp,
+    build,
     harmony,
     top: hp,
     max,
@@ -287,10 +319,17 @@ function setup(s) {
     k,
     delay,
     next: delay,
-    shield: 18 * s.perks.includes(0) + 3 * harmony[1],
+    shield:
+      (s.hero === 1 ? 14 : 0) +
+      4 * build.relic[11] * build.gear +
+      s.slots
+        .slice(0, 4)
+        .reduce((n, x) => n + (x?.id === 53 ? 9 * x.l : 0), 0) +
+      18 * s.perks.includes(0) +
+      3 * harmony[1],
     armor: k === 2 ? 20 : k === 9 ? 32 : 0,
     atk: Math.round(
-      (12 + 4.55 * r) *
+      (12 + 5.23 * r) *
         (k === 4
           ? 0.69
           : k === 7
@@ -303,10 +342,20 @@ function setup(s) {
     ),
     turn: 0,
     fire: 0,
-    poison: 3 * s.perks.includes(5),
+    poison: Math.min(
+      harmony[2] ? 12 : 10,
+      3 * (Number(s.perks.includes(5)) + build.relic[7]),
+    ),
     hits: 0,
-    lastCast: Array(6).fill(0),
-    ready: s.slots.map((x) => (x ? items[x.id][3] : Infinity)),
+    lastCast: Array(s.slots.length).fill(0),
+    ready: s.slots.map((x) =>
+      x
+        ? Math.max(
+            Math.ceil(items[x.id][3] / 2),
+            items[x.id][3] - 5 * build.relic[1],
+          )
+        : Infinity,
+    ),
     totals: s.slots.map(() => ({ damage: 0, guard: 0, heal: 0, casts: 0 })),
     dot: 0,
   };
@@ -324,7 +373,7 @@ function tick(s, b) {
     absorb = 0;
   if (b.fire) b.fire--;
   // Resolve simultaneous activations in phases, independent of slot order.
-  for (let i = 0; i < 6; i++)
+  for (let i = 0; i < slots.length; i++)
     if (b.ready[i] === t) {
       const x = slots[i];
       b.lastCast[i] = t;
@@ -333,7 +382,7 @@ function tick(s, b) {
       let id = x.id,
         m = x.l;
       if (id === 13) {
-        const copy = slots[i - 1];
+        const copy = i % 4 ? slots[i - 1] : null;
         id = copy?.id ?? -1;
         m = ((copy?.l || 0) * echoPower[m]) / 100;
       }
@@ -343,7 +392,11 @@ function tick(s, b) {
   if (fired.some((e) => e.id === 17)) b.fire = Math.max(20, b.fire);
   if (fired.some((e) => e.id === 0)) b.fire = Math.max(30, b.fire);
   if (fired.some((e) => e.id === 3)) b.fire = Math.max(50, b.fire);
-  for (const { i, id, m } of fired) {
+  for (const event of fired) {
+    event.gear = equipCast(s, b, event);
+    slow += event.gear.slow;
+  }
+  for (const { i, id, m, gear } of fired) {
     const power = (n) => Math.round(n * m);
     let h = 0,
       g = 0;
@@ -412,6 +465,8 @@ function tick(s, b) {
             b.ready[j] - power(12),
           );
     }
+    h += gear.h;
+    g += gear.g;
     heal += h;
     guard += g;
     totals[i].guard += g;
@@ -439,8 +494,8 @@ function tick(s, b) {
   b.shield += guard;
   heal = Math.min(heal, b.top - b.hp);
   b.hp += heal;
-  for (const { i, id, m } of fired) {
-    let n = 0;
+  for (const { i, id, m, gear } of fired) {
+    let n = gear.n;
     switch (id) {
       case 16:
         n = 6 * Math.max(2, count(0));
@@ -473,7 +528,7 @@ function tick(s, b) {
         n = 10;
         break;
       case 28:
-        n = i === 0 || i === 5 ? 16 : 10;
+        n = i % 4 === 0 || i % 4 === 3 ? 16 : 10;
         break;
       case 29:
         n = 13;
@@ -485,7 +540,11 @@ function tick(s, b) {
           7 *
             (neighbors.length +
               Number(
-                new Set(neighbors.map((j) => school(slots[j].id))).size === 2,
+                new Set(
+                  neighbors
+                    .map((j) => school(slots[j].id))
+                    .filter((k) => k >= 0),
+                ).size >= 2,
               ));
         break;
       }
@@ -523,19 +582,24 @@ function tick(s, b) {
         n = 14;
         break;
       case 15:
-        n = 6 * new Set(slots.filter(Boolean).map((x) => school(x.id))).size;
+        n = 6 * b.build.schools;
     }
     const damage = Math.round(
-      n *
-        m *
+      directPower(b, i, id, n, m) *
+        (b.harmony[0] && school(id) === 0 ? 1.2 : 1) *
         (1 + 0.18 * s.perks.includes(1)) *
         (b.harmony[3] && school(slots[i].id) === 3 ? 1.25 : 1) *
         (!i && s.perks.includes(4) ? 1.4 : 1),
     );
-    hit += damage;
-    totals[i].damage += damage;
+    const sunder =
+      id === 33 ? Math.min(damage, Math.max(0, b.armor - hit - damage)) : 0;
+    hit += damage + sunder;
+    totals[i].damage += damage + sunder;
   }
-  const burn = t % 10 === 0 && b.fire ? (b.harmony[0] ? 4 : 3) : 0,
+  const burn =
+      t % 10 === 0 && b.fire
+        ? (b.harmony[0] ? 9 : 3) + 2 * b.build.relic[2]
+        : 0,
     poison = t % 10 === 0 ? b.poison : 0;
   b.dot += burn + poison;
   const blocked = Math.min(hit + burn, b.armor);

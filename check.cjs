@@ -11,6 +11,7 @@ const { chromium } = require("playwright");
       await p.evaluate(() => document.fonts.ready);
       await p.screenshot({ path: "/tmp/title" + width + ".jpg" });
       await p.click("#enter");
+      if (await p.locator("#class0").isVisible()) await p.click("#class0");
       await p.mouse.move(0, 0);
       console.log(
         width,
