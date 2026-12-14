@@ -129,3 +129,22 @@ dialog:has(.lab) {
     bottom: -8px;
   }
 }
+.oldRows {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+}
+.oldRows span {
+  background: #091a22;
+  display: grid;
+  place-items: center;
+  border: 1px solid transparent;
+}
+.oldRows span.moved {
+  border-color: #edba6b;
+  background: #4a3724;
+}
+.oldRows .item {
+  height: 26px;
+  width: 26px;
+}

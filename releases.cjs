@@ -41,6 +41,7 @@ cases[21] = async (p, tap) => {
   await tap("#studyLoss");
   await tap('[data-tile="0"]');
   await tap('[data-tile="2"]');
+  assert.equal(await p.locator(".oldRows .moved").count(), 2);
   await tap("#retryTrial");
   assert(await p.isVisible("#replay .success"));
   assert.equal(
@@ -86,6 +87,33 @@ cases[22] = async (p, tap) => {
         replaceProfile(a);
         replaceProfile(a);
         const before = JSON.stringify(profileRead().data);
+        const write = Storage.prototype.setItem;
+        let hit = false;
+        Storage.prototype.setItem = function (k, v) {
+          if (k === "rvCity" && !hit) {
+            hit = true;
+            throw new DOMException("full", "QuotaExceededError");
+          }
+          return write.call(this, k, v);
+        };
+        try {
+          const draft = structuredClone(a);
+          draft.data.runosvet.gold = 1;
+          replaceProfile(draft);
+          return false;
+        } catch {
+        } finally {
+          Storage.prototype.setItem = write;
+        }
+        if (!hit || JSON.stringify(profileRead().data) !== before) return false;
+        const legacy = {
+          day: "2026-01-01",
+          round: 3,
+          slots: [{ id: 32, l: 1 }],
+        };
+        designDetails(legacy);
+        if (!dialog.textContent.includes("Старая запись") || $("#storeDraft"))
+          return false;
         a.data.rvCity.stock[0] = -12;
         try {
           replaceProfile(a);
@@ -394,6 +422,9 @@ cases[27] = async (p, tap) => {
       const c = cityRead();
       c.stock[0] = 61;
       cityWrite(c);
+      await cloudRun();
+      if (!cloudState().conflict)
+        throw Error("Stale cloud write was not rejected");
       await cloudRun("manual");
     });
     await other.waitForSelector("#useHere");

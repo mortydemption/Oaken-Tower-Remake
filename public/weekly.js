@@ -238,7 +238,7 @@ function weekly(w = weekBoard(weekAt())) {
         '</div><div class="labActions">' +
         btn("weekRun", "Бой · " + g.gold + " мон.", "gold") +
         btn("weekClear", "Сначала") +
-        (best ? btn("weekBest", "Мой рекорд · ★ " + record) : "") +
+        (best ? btn("weekBest", "Рекорд ★ " + record) : "") +
         "</div></section>",
     );
     const input = $("#weekString");

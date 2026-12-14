@@ -42,3 +42,44 @@
 .weekly .labActions {
   position: sticky;
 }
+.weekHead button {
+  width: auto;
+  flex: 0 0 auto;
+  padding: 6px 10px;
+}
+.weekHead b {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.weekly .duo button,
+.weekPick {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  align-items: center;
+  line-height: 1.3;
+  height: auto;
+}
+.weekly .duo button small,
+.weekPick small {
+  font-size: 13px;
+}
+.weekly h3 {
+  font: 20px p;
+  margin: 12px 0 4px;
+}
+.weekly .labActions {
+  box-shadow: 0 -4px 9px #101e27;
+}
+.weekly .labActions #weekBest {
+  grid-column: auto;
+}
+.weekly .labActions:has(#weekBest) {
+  grid-template-columns: 1.25fr 1fr 1fr;
+}
+@media (min-width: 560px) {
+  .weekly .duo:has([data-buyweek]) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

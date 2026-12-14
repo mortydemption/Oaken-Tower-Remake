@@ -166,6 +166,22 @@ function replayBattle() {
         ? trialSummary(current, "Проверка")
         : '<div class="outcome">Поменяйте две ячейки и повторите бой.</div>') +
       "</div>" +
+      (JSON.stringify(draft.slots) === JSON.stringify(initial.slots)
+        ? ""
+        : '<small>В походе · верхний и нижний ряды</small><div class="oldRows">' +
+          initial.slots
+            .map(
+              (x, i) =>
+                '<span class="' +
+                (x?.id !== draft.slots[i]?.id ? "moved" : "") +
+                '" aria-label="' +
+                (x ? items[x.id][0] : "Пусто") +
+                '">' +
+                (x ? art(x.id) : "·") +
+                "</span>",
+            )
+            .join("") +
+          "</div><small>Новая расстановка</small>") +
       trialGrid(draft.slots, selected) +
       "<p>" +
       (added.length
