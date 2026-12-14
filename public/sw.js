@@ -1,4 +1,6 @@
-const version = "runosvet-v18";
+const shellHash =
+  "70cd770cd3748e91a7720ec59c119d3a1dd064be8c76faf1bf7ec0d8a5718575";
+const version = "runosvet-v18-" + shellHash.slice(0, 12);
 const files = [
   "./",
   "index.html",
@@ -62,14 +64,49 @@ const files = [
     ["latin", "cyrillic"].map((set) => name + "-" + set + "-700-normal.woff2"),
   ),
 ];
-self.addEventListener("install", (e) =>
-  e.waitUntil(
-    caches
-      .open(version)
-      .then((c) => c.addAll(files))
-      .then(() => self.skipWaiting()),
-  ),
-);
+// A deployment can briefly serve an old HTML page alongside new scripts.
+// Verify the staged shell before allowing it to replace a working offline build.
+async function stageBuild() {
+  const cache = await caches.open(version);
+  const code = files.filter(
+    (name) => name === "index.html" || /\.(js|css)$/.test(name),
+  );
+  const contents = new Map();
+  const responses = new Map(
+    await Promise.all(
+      code.map(async (name) => {
+        const response = await fetch(name, { cache: "reload" });
+        if (!response.ok) throw Error("Missing " + name);
+        contents.set(name, await response.clone().arrayBuffer());
+        return [name, response];
+      }),
+    ),
+  );
+  const html = new TextDecoder().decode(contents.get("index.html"));
+  const names = [
+    "index.html",
+    ...Array.from(
+      html.matchAll(/(?:href|src)="([\w.-]+\.(?:js|css))"/g),
+      (m) => m[1],
+    ),
+  ];
+  const parts = names.map((name) => contents.get(name));
+  const bytes = await new Blob(parts).arrayBuffer();
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  if (
+    Array.from(new Uint8Array(digest), (n) =>
+      n.toString(16).padStart(2, "0"),
+    ).join("") !== shellHash
+  )
+    throw Error("Incomplete game update");
+  await cache.put("./", responses.get("index.html").clone());
+  await Promise.all(code.map((name) => cache.put(name, responses.get(name))));
+  await cache.addAll(
+    files.filter((file) => file !== "./" && !code.includes(file)),
+  );
+  await self.skipWaiting();
+}
+self.addEventListener("install", (e) => e.waitUntil(stageBuild()));
 self.addEventListener("activate", (e) =>
   e.waitUntil(
     caches
@@ -91,7 +128,7 @@ self.addEventListener("fetch", (e) => {
   )
     e.respondWith(
       caches
-        .match(e.request, { ignoreSearch: true })
+        .match(e.request, { cacheName: version, ignoreSearch: true })
         .then((hit) => hit || fetch(e.request)),
     );
 });

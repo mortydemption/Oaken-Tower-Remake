@@ -1492,9 +1492,16 @@ widePhone.addEventListener("change", () => {
   requestAnimationFrame(updateJump);
 });
 fieldObserver.observe($("#arena .field"));
-initRealm();
 if ("serviceWorker" in navigator && location.protocol !== "file:")
   navigator.serviceWorker.register("sw.js").catch(() => {});
+if (typeof newLands === "function" && $("#fieldFlag")) initRealm();
+else
+  modal(
+    "Обновление игры",
+    "<p>Часть файлов ещё загружается. Повторите запуск через несколько секунд. Ваше сохранение останется на устройстве.</p>",
+    { "!Перезагрузить": () => location.reload() },
+    false,
+  );
 function wonRunes() {
   try {
     return new Set(JSON.parse(localStorage.runosvetWins || "[]"));
