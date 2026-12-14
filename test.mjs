@@ -15,11 +15,18 @@ const {
   acceptVisit,
   synergies,
   service,
+  settleGuild,
+  validGuild,
+  availableHunts,
+  setSeal,
+  practice,
+  earned,
 } = Function(
   fs.readFileSync("public/core.js", "utf8") +
     fs.readFileSync("public/equipment.js", "utf8") +
     fs.readFileSync("public/paths.js", "utf8") +
-    ";return {fresh,setup,tick,roll,items,links,migrate,relicLevel,embark,planVisit,acceptVisit,synergies,service}",
+    fs.readFileSync("public/guild.js", "utf8") +
+    ";return {fresh,setup,tick,roll,items,links,migrate,relicLevel,embark,planVisit,acceptVisit,synergies,service,settleGuild,validGuild,availableHunts,setSeal,practice,earned}",
 )();
 
 function at(ids, time) {
@@ -184,6 +191,54 @@ for (const game of [daily, clone]) {
 }
 assert.deepEqual(daily, clone);
 
+{
+  const g = embark(0);
+  const before = structuredClone(g);
+  assert.deepEqual(practice(g), practice(g));
+  assert.deepEqual(g, before);
+  assert(!setSeal(g, 0, 0));
+  for (let k = 0; k < 6; k++) {
+    const run = { ...embark(1), round: k + 1, hunt: k };
+    const bare = setup({ ...run, hunt: null }),
+      b = setup(run);
+    assert(validGuild(run));
+    if (k === 0) assert(b.armor > bare.armor);
+    if (k === 1) assert(b.delay < bare.delay && b.atk > bare.atk);
+    if (k === 3) assert(b.ready[0] === bare.ready[0] + 12);
+    if (k === 4) assert.equal(b.deadline, 220);
+    b.enemy = 40;
+    b.turn = b.delay - 1;
+    b.next = 1;
+    b.ready.fill(Infinity);
+    tick(run, b);
+    if (k === 2) assert(b.enemy > 40);
+    if (k === 5) assert(b.armor > bare.armor);
+    settleGuild(run, false);
+    assert.equal(earned(run), 0);
+    run.hunt = k;
+    settleGuild(run, true);
+    assert.equal(earned(run), 1);
+    assert.equal(availableHunts(run).length, 0);
+    assert(setSeal(run, 0, 0));
+    assert(!setSeal(run, 1, 1));
+    assert(!validGuild({ ...run, marks: Array(8).fill(0) }));
+  }
+  const base = practice(g);
+  g.bounties = 1;
+  setSeal(g, 0, 0);
+  assert(practice(g).total > base.total);
+  setSeal(g, 0, 1);
+  assert(practice(g).guard > base.guard);
+  setSeal(g, 0, 2);
+  const t = setup(g);
+  while (t.turn < 81) tick(g, t);
+  assert.equal(t.ready[1], 92);
+  setSeal(g, 0, 3);
+  const u = setup(g);
+  u.hp = 10;
+  while (u.turn < 27) tick(g, u);
+  assert.equal(u.hp, 13);
+}
 function simulate(s) {
   let b = setup(s);
   while (b.hp && b.enemy) tick(s, b);
@@ -246,7 +301,18 @@ for (let mode of [
         s.gold -= items[id][2];
         s.shop[s.shop.indexOf(id)] = null;
       }
+      if (
+        process.argv.includes("--hunt") &&
+        s.lives === 3 &&
+        availableHunts(s).length
+      )
+        s.hunt = availableHunts(s)[run % 2];
       let b = simulate(s);
+      if (s.hunt != null) {
+        if (b.hp) s.gold += 2;
+        settleGuild(s, !!b.hp);
+        if (b.hp) setSeal(s, earned(s) - 1, earned(s) - 1);
+      }
       if (b.hp) {
         s.gold += 8 + 2 * relicLevel(s, 76) + 3 * s.perks.includes(2);
         if (s.round % 3 === 0) {

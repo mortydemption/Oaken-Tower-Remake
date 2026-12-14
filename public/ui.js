@@ -318,6 +318,7 @@ function stats() {
   }
 }
 function draw() {
+  document.querySelectorAll(".float").forEach((el) => el.remove());
   hideTip();
   s = migrate(s);
   delete s.unclaimed;
@@ -366,6 +367,13 @@ function draw() {
               : s.round === 3
                 ? "Перетащите предметы, чтобы собрать новые связки по горизонтали или вертикали."
                 : foes[b.k] + " · " + traits[b.k] + ".";
+  if (sel < 0 && s.hunt != null) $("#guide").textContent = hunts[s.hunt][1];
+  else if (
+    sel < 0 &&
+    earned(s) > (s.marks || []).filter((k) => k != null).length
+  )
+    $("#guide").textContent =
+      "В кузнице можно бесплатно усилить ячейку печатью.";
   $("#resonance").replaceChildren();
   showAlignment();
   $("#slots").innerHTML = s.slots
@@ -397,6 +405,13 @@ function draw() {
       () =>
         x
           ? info(x.id, x.l, i) +
+            (s.marks?.[i] != null
+              ? "<p>" +
+                seals[s.marks[i]][0] +
+                " · " +
+                seals[s.marks[i]][1] +
+                "</p>"
+              : "") +
             "<footer>" +
             (running
               ? "Срабатываний — " + b.totals[i].casts
@@ -438,7 +453,12 @@ function draw() {
     };
   });
   renderLinks();
-  $("#play").innerHTML = btn("fight", icon("battle") + "В бой", "gold");
+  renderGuild();
+  $("#play").innerHTML = btn(
+    "fight",
+    icon("battle") + (s.hunt != null ? "На охоту" : "В бой"),
+    "gold",
+  );
   $("#fight").onclick = start;
   $("#shop").innerHTML =
     `<div class="merchant"><small>Купчиха Мира</small><h2>Лавка</h2><div class="wallet">${cost(s.gold)}<span>золота</span></div></div><div class="bar"><span>В продаже</span><div class="tools2">${undo ? btn("undo", "↶") : ""}${btn("lock", icon("lock"), s.locked ? "selected" : "")}${btn("reroll", icon("refresh") + "Обновить " + cost(2))}</div></div><div class="cards">${s.shop
@@ -716,7 +736,9 @@ function start({ confirmed = false } = {}) {
   };
   pose(true);
   $("#guide").textContent =
-    traits[b.k] + ". Нажмите на предмет для паузы и подробностей.";
+    (s.hunt != null ? hunts[s.hunt][0] + " · " : "") +
+    traits[b.k] +
+    ". Нажмите на предмет для паузы и подробностей.";
   setupLedger();
   log("Бой начался. " + foes[b.k] + " · " + traits[b.k] + ".");
   schedule();
@@ -737,7 +759,7 @@ function step() {
   stats();
   if (Math.min(...b.ready) - b.turn === 6) fx("charge");
   $("#turn").textContent =
-    "До конца " + Math.ceil((limit - b.turn) / 10) + " с";
+    "До конца " + Math.ceil((b.deadline - b.turn) / 10) + " с";
   s.slots.forEach((x, i) => {
     if (!x) return;
     const el = $("#slots").children[i],
@@ -810,6 +832,7 @@ function step() {
       procs: b.proc,
       breakdown: b.totals,
       time: b.turn,
+      deadline: b.deadline,
       damage: best.damage,
       id: s.slots[best.i]?.id ?? 0,
       dot: b.dot,
@@ -881,7 +904,9 @@ function report() {
     '<div class="trophy">' +
     art(r.id) +
     '</div><div class="report">' +
-    (r.time === limit && s.stage !== "reward" && s.stage !== "won"
+    (r.time === (r.deadline || limit) &&
+    s.stage !== "reward" &&
+    s.stage !== "won"
       ? "Время вышло. "
       : "") +
     "Бой длился " +
@@ -943,7 +968,10 @@ function reset(dismiss = false) {
 }
 function result() {
   let win = s.stage === "reward",
-    income = (win ? 8 : 5) + 3 * s.perks.includes(2) + 2 * relicLevel(s, 76);
+    income =
+      (win ? 8 + (s.hunt != null ? 2 : 0) : 5) +
+      3 * s.perks.includes(2) +
+      2 * relicLevel(s, 76);
   if (["won", "lost"].includes(s.stage))
     return modal(
       s.stage === "won" ? "Долина спасена" : "Поход окончен",
@@ -980,6 +1008,7 @@ function result() {
     delete s.choices;
     delete s.report;
     s.gold += income;
+    settleGuild(s, win);
     if (win) {
       s.round++;
       planVisit(s);
@@ -1001,6 +1030,11 @@ function result() {
       " Награда — " +
       income +
       " монет.</p>" +
+      (s.hunt != null
+        ? win
+          ? "<p class=plus>Охота завершена. В кузнице доступна ещё одна печать.</p>"
+          : "<p>Заказ снят. Можно повторить охоту или выбрать обычный бой.</p>"
+        : "") +
       (s.choices ? "<p>Выберите дар до конца похода.</p>" : ""),
     s.choices
       ? Object.fromEntries(
@@ -1019,6 +1053,7 @@ function enemyInfo() {
     foes[b.k] +
     "</b><p>" +
     traits[b.k] +
+    (s.hunt != null ? " · " + hunts[s.hunt][1] : "") +
     ". Базовый удар — " +
     b.atk +
     " каждые " +
@@ -1063,7 +1098,7 @@ $("#help").onclick = () => {
   stopForInfo();
   modal(
     "Как играть",
-    "<p>Пройдите 12 раундов с тремя жизнями. После каждого боя здоровье восстанавливается.</p><p><b>1. Лавка.</b> Цена на кнопке покупки. Нажмите на название для подробностей. Копии повышают уровень до III. Золото сохраняется.</p><p><b>2. Снаряжение.</b> Восемь ячеек для оружия, брони и рун. Перетаскивайте их или выбирайте места касанием. Нажмите «Связки», чтобы узнать, что поставить рядом. Три руны одной школы включают резонанс. Третий предмет брони и каждый следующий снижают базовый щит от брони. Процент указан в подсказке.</p><p><b>3. Артефакты.</b> Два отдельных места для постоянных эффектов. Перед раундами 3, 6, 9 и 11 вас встретит путник. Он предлагает особую вещь, услугу или золото. Носить можно один уникум. Он действует на каждое оружие отдельно. Если оружия нет, эффект получает руна в первой ячейке.</p><p><b>4. Бой.</b> Таймеры идут одновременно. Победите за 40 секунд. Щит принимает обычный урон. Горение и яд действуют каждую секунду, яд проходит сквозь щит.</p>",
+    "<p>Пройдите 12 раундов с тремя жизнями. После каждого боя здоровье восстанавливается.</p><p><b>1. Лавка.</b> Цена на кнопке покупки. Нажмите на название для подробностей. Копии повышают уровень до III. Золото сохраняется.</p><p><b>2. Снаряжение.</b> Восемь ячеек для оружия, брони и рун. Перетаскивайте их или выбирайте места касанием. Нажмите «Связки», чтобы узнать, что поставить рядом. Три руны одной школы включают резонанс. Третий предмет брони и каждый следующий снижают базовый щит от брони. Процент указан в подсказке.</p><p><b>3. Артефакты.</b> Два отдельных места для постоянных эффектов. Перед раундами 3, 6, 9 и 11 вас встретит путник. Он предлагает особую вещь, услугу или золото. Носить можно один уникум. Он действует на каждое оружие отдельно. Если оружия нет, эффект получает руна в первой ячейке.</p><p><b>4. Бой.</b> Таймеры идут одновременно. Победите за 40 секунд. Щит принимает обычный урон. Горение и яд действуют каждую секунду, яд проходит сквозь щит.</p><p><b>5. Охота.</b> Один раз за главу можно заработать печать за усиленного врага. В кузнице выберите ячейку и назначьте ей бонус. Сравнить сборки без риска можно на полигоне.</p>",
   );
 };
 $("#menu").onclick = () => {
@@ -1232,6 +1267,7 @@ function transfer() {
       const a = JSON.parse(atob(area.value.trim()));
       const valid = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
       if (
+        !validGuild(a) ||
         !valid(a.round, 1, 12) ||
         (a.unique != null && !valid(a.unique, 80, 95)) ||
         (a.met !== undefined &&
@@ -1280,6 +1316,9 @@ function transfer() {
             undo = null;
             s = {
               round: a.round,
+              marks: a.marks,
+              hunt: a.hunt,
+              bounties: a.bounties,
               unique: a.unique,
               met: a.met || [],
               hero: valid(a.hero, 0, 2) ? a.hero : undefined,

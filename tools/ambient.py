@@ -1,78 +1,105 @@
-"""Lo-fi arrangement of VENI EMMANUEL (Hymnal Noted II, 1856, no. 65).
-See https://www.hymnologyarchive.com/bone-jesu-dulcis-cunctis
-Run from the repository root with NumPy, SciPy and ffmpeg.
+"""Greensleeves, an instrumental reduction of the traditional air after
+Chappell, Popular Music of the Olden Time (1859). Harp and cello recordings
+are CC0 instruments from VSCO 2 CE. Run with Python, scipy, numpy and ffmpeg.
 """
+from pathlib import Path
+from functools import lru_cache
+
+from urllib.parse import quote
 import subprocess
+import tempfile
 import numpy as np
-from scipy.signal import oaconvolve, butter, sosfilt
+from scipy.io.wavfile import read
+from scipy.signal import butter, sosfilt, oaconvolve, resample_poly
 
-# Modal melody, elongated cadences, two contrasting orchestrations.
-phrases = [
- ([52,55,59,59,59,57,60,59,57,55],[40,43,45,40]),
- ([57,59,55,52,55,57,54,52,50,52],[38,40,35,40]),
- ([57,57,52,52,54,55,54,52,50,52],[45,40,38,40]),
- ([55,57,59,59,59,57,60,59,57,55],[43,40,45,43]),
- ([62,62,59,59,59,57,60,59,57,55],[38,40,45,43]),
- ([57,59,55,52,55,57,54,52,50,52],[45,40,35,40])
-]
-rate=24000
-rng=np.random.default_rng(1856)
-bar=5.92
-span=48*bar
-mix=np.zeros((round((span+32)*rate),2),np.float32)
+rev = "440300901dfe9275fd84e0b7763af1f8443ae62e"
+base = f"https://raw.githubusercontent.com/sgossner/VSCO-2-CE/{rev}/Strings/"
+folder = Path(tempfile.gettempdir()) / "runosvet-vsco"
+folder.mkdir(exist_ok=True)
+rate = 32000
+rng = np.random.default_rng(1859)
+harp = {38:"D2",41:"F2",45:"A2",48:"C3",52:"E3",55:"G3",59:"B3",62:"D4",65:"F4",69:"A4",72:"C5"}
+cello = {36:"C1",43:"G1",47:"B1",50:"D2",53:"F2",57:"A2",60:"C3"}
 
-def voice(note,at,length,kind,amp,pan=0):
-    start=round(at*rate)
-    t=np.arange(round((length+5)*rate))/rate
-    f=440*2**((note-69)/12)
-    phi=2*np.pi*f*(t+.00034*np.sin(2.2*t+at)+.000048*np.sin(13*t))
+@lru_cache(None)
+def source(key, bowed):
+    path = ("Cello Section/susvib/susvib_"+cello[key]+"_v1_1.wav" if bowed
+            else "Harp/KSHarp_"+harp[key]+"_mf.wav")
+    file = folder / Path(path).name
+    if not file.exists():
+        file.write_bytes(subprocess.check_output(["curl","-fsSL","--retry","3",base+quote(path)]))
+    sr, data = read(file)
+    data = data.astype(float)
+    if data.ndim == 1:
+        data = np.column_stack([data,data])
+    data = resample_poly(data,rate,sr,axis=0)
+    onset = np.flatnonzero(np.abs(data).max(axis=1)>np.max(np.abs(data))*.018)[0]
+    data = data[max(0,onset-320):]
+    return data / np.sqrt(np.mean(data[:rate*2]**2))
+
+# Durations in eighths, with pickup carried across phrase boundaries.
+a = [[(60,2),(62,1),(64,1.5),(65,.5),(64,1)],
+     [(62,2),(59,1),(55,1.5),(57,.5),(59,1)]]
+b = [[(67,3),(67,1.5),(65,.5),(64,1)],a[1]]
+half = [[(60,2),(57,1),(57,1.5),(56,.5),(57,1)],
+        [(59,2),(56,1),(52,2),(57,1)]]
+end = [[(60,1.5),(59,.5),(57,1),(56,1.5),(54,.5),(56,1)],
+       [(57,6)]]
+
+def strain(high):
+    head = b if high else a
+    return head + half + head + end
+
+unit=.766
+span=64*6*unit
+frames=round(span*rate)
+mix=np.zeros((frames+rate*22,2),np.float32)
+
+def play(note,at,dur,level,bowed=False,pan=0):
+    key=min(cello if bowed else harp,key=lambda n:abs(n-note))
+    data=source(key,bowed)
+    ratio=2**((note-key)/12)
+    pos=np.arange(0,min(len(data)-1,rate*ratio*(dur+3.8)),ratio)
+    t=np.arange(len(pos))/rate
+    attack=.95 if bowed else .018
+    env=(1-np.exp(-t/attack))*np.exp(-np.maximum(t-dur,0)*(1.8 if bowed else 1.05))
+    env*=np.clip((t[-1]-t)*4,0,1)
+    offset=round((at%span)*rate)
     for ear in range(2):
-        side=2*ear-1
-        w=phi*(1+side*.00095)
-        if kind=='bow':
-            # Muted low strings and breathy upper partials
-            x=sum(np.sin(w*k+.22*np.sin(t*(1+k)+k))*a for k,a in enumerate([0,1,.43,.22,.14,.07,.05]))
-            env=(1-np.exp(-t*.95))*np.exp(-np.maximum(0,t-length)*.95)
-        elif kind=='reed':
-            x=np.sin(w+.15*np.sin(28*t))+.19*np.sin(2*w)+.095*np.sin(3*w)
-            x+=.065*sosfilt(butter(2,[450,1450],fs=rate,btype='bandpass',output='sos'),rng.normal(size=len(t)))
-            env=(1-np.exp(-t*3.8))*np.exp(-np.maximum(0,t-length*.69)*1.52)
-        else:
-            x=sum(np.sin(w*k*(1+.00026*k*k))*np.exp(-t*k*.58)/k for k in range(1,9))
-            env=(1-np.exp(-t*63))*np.exp(-t*.24)
-        mix[start:start+len(t),ear]+=x*amp*env*np.sqrt(.5+.46*side*pan)
+        v=np.interp(pos,np.arange(len(data)),data[:,ear])
+        mix[offset:offset+len(pos),ear]+=level*env*v*(1+pan*(2*ear-1))
 
-for cycle in range(2):
-    for i,(melody,roots) in enumerate(phrases):
-        start=bar*(24*cycle+4*i)
-        for j,root in enumerate(roots):
-            at=start+j*bar
-            voice(root,at,bar,'bow',.25,-.16)
-            voice(root+7,at+.36,bar,'bow',.118,.41)
-            voice(root+12,at,bar,'pluck',.21,-.42)
-            voice(root+19,at+bar*.5,bar,'pluck',.14,.48)
-            if cycle:
-                voice(root+24,at+bar*.75,bar,'pluck',.067,-.28)
-        for j,n in enumerate(melody):
-            beat=[0,1,2,4,5,6,7,8,9,10][j]
-            at=start+beat*bar/3+rng.uniform(.01,.08)
-            length=bar/3*(2 if j in (2,9) else 1)
-            voice(n,at,length,'reed' if cycle else 'pluck',.235 if cycle else .39,.09)
-            if (i+cycle)%2==1:
-                voice(n+12,at+.055,length,'pluck',.102,.32)
-            if j in [2,7,9]:
-                voice(n,at+.2,length,'bow',.124,-.45)
-size=round(rate*span)
-for ch in (0,1):
-    t=np.arange(rate*10)/rate
-    ir=rng.normal(size=len(t))*np.exp(-t*.61)*np.minimum(1,t*12)
-    ir=sosfilt(butter(2,2800,fs=rate,output='sos'),ir)
-    wet=oaconvolve(mix[:,ch],ir/np.linalg.norm(ir))
-    x=.72*mix[:,ch]+.46*wet[:len(mix)]
-    x[:len(x)-size]+=x[size:]
-    # Tape saturation, softened top, hiss and low drum-like muted string accents.
-    x=np.tanh(1.4*x)+rng.normal(0,.002,len(x))
-    mix[:,ch]=sosfilt(butter(2,[42,3300],fs=rate,btype='bandpass',output='sos'),x)
-mix=mix[:size]
-mix*=.72/np.abs(mix).max()
-subprocess.run(['ffmpeg','-loglevel','error','-y','-f','f32le','-ar',str(rate),'-ac','2','-i','-','-b:a','112k','public/dusk.mp3'],input=mix.tobytes(),check=True)
+roots=[45,43,45,40,45,43,45,45]
+for repeat in range(8):
+    high=repeat%2
+    for index,bar in enumerate(strain(high)):
+        at=(repeat*8+index)*6*unit
+        bass=48 if high and index in [0,4] else roots[index]
+        play(bass,at,3.4,.115,False,-.21)
+        if repeat in [1,2,5,6] or index in [0,4]:
+            play(bass,at-.35,3.99,.065,True,.14)
+        if index!=7:
+            play(40 if index==6 else bass+7,at+unit*2.96,2.1,.073,False,.25)
+        cursor=at
+        for pitch,beats in bar:
+            length=unit*beats
+            if index!=7 or repeat%4!=3:
+                play(pitch,cursor+rng.uniform(.022,.11),length*1.14,
+                     rng.uniform(.122,.165),False,.08)
+            if repeat in [4,5] and beats>=2:
+                play(pitch-12,cursor-.22,length,.052,True,-.13)
+            cursor+=length
+        if index==7 and high:
+            play(57,at+5*unit,1.5,.118)
+for ear in range(2):
+    t=np.arange(rate*8)/rate
+    ir=rng.normal(size=len(t))*np.exp(-t*.85)*np.minimum(1,t*15)
+    ir=sosfilt(butter(2,2300,fs=rate,output='sos'),ir)
+    wet=oaconvolve(mix[:,ear],ir/np.linalg.norm(ir))[:len(mix)]
+    dry=sosfilt(butter(2,[48,3050],fs=rate,btype='bandpass',output='sos'),mix[:,ear])
+    x=dry+.31*wet
+    x[:len(x)-frames]+=x[frames:]
+    mix[:frames,ear]=x[:frames]
+mix=mix[:frames]
+mix*=.75/np.max(np.abs(mix))
+subprocess.run(['ffmpeg','-loglevel','error','-y','-f','f32le','-ar',str(rate),'-ac','2','-i','-','-af','loudnorm=I=-20:TP=-4:LRA=8','-ar',str(rate),'-b:a','128k','public/grove.mp3'],input=mix.tobytes(),check=True)

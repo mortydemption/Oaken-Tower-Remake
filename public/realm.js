@@ -559,7 +559,9 @@ function updateMeters() {
 }
 function setupLedger() {
   $("#shop").innerHTML =
-    '<div class="bar"><h2>Ход боя</h2><span id="turn">До конца 40 с</span></div><section class="ledger"><div id="meters">' +
+    '<div class="bar"><h2>Ход боя</h2><span id="turn">До конца ' +
+    b.deadline / 10 +
+    ' с</span></div><section class="ledger"><div id="meters">' +
     combatTotals() +
     '</div><div id="log"></div></section>';
   updateMeters();

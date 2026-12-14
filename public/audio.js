@@ -1,10 +1,11 @@
 // All spatial effects are made from filtered noise, impacts and inharmonic
-// resonances. The music bus plays the offline Bach rendering in tools/.
-const mix = { music: 55, air: 45, fx: 52 };
+// resonances. The music bus plays the sampled acoustic arrangement in tools/.
+const mix = { music: 42, air: 32, fx: 38 };
 for (const key of Object.keys(mix)) {
   const value = storage("rv-" + key, null);
   if (Number.isFinite(value)) mix[key] = Math.min(100, Math.max(0, value));
 }
+let natureOnly = storage("rv-nature", false);
 let buses, master, noise, room, track;
 const rand = (a, b) => a + Math.random() * (b - a);
 function gain(parent, value = 1) {
@@ -17,7 +18,11 @@ function levels() {
   if (!master) return;
   master.gain.setTargetAtTime(sound ? 0.85 : 0, ctx.currentTime, 0.035);
   for (const k of Object.keys(mix))
-    buses[k].gain.setTargetAtTime(mix[k] / 100, ctx.currentTime, 0.06);
+    buses[k].gain.setTargetAtTime(
+      k === "music" && natureOnly ? 0 : mix[k] / 100,
+      ctx.currentTime,
+      0.06,
+    );
 }
 function awaken() {
   if (!window.AudioContext || !sound) return;
@@ -33,6 +38,12 @@ function awaken() {
   limiter.connect(ctx.destination);
   master = gain(limiter, 0);
   buses = { music: gain(master), fx: gain(master), air: gain(master) };
+  const soften = ctx.createBiquadFilter();
+  soften.type = "lowpass";
+  soften.frequency.value = 2600;
+  soften.Q.value = 0.45;
+  buses.fx.disconnect();
+  buses.fx.connect(soften).connect(master);
   levels();
   const rate = ctx.sampleRate;
   noise = ctx.createBuffer(1, rate * 5, rate);
@@ -97,14 +108,16 @@ function awaken() {
     );
   }
   cinders();
-  fetch("dusk.mp3")
+  fetch("grove.mp3")
     .then((r) => r.arrayBuffer())
     .then((raw) => ctx.decodeAudioData(raw))
     .then((buffer) => {
       track = ctx.createBufferSource();
       track.buffer = buffer;
       track.loop = true;
-      track.connect(buses.music);
+      const fade = gain(buses.music, 0);
+      fade.gain.linearRampToValueAtTime(1, ctx.currentTime + 2);
+      track.connect(fade);
       track.start();
     })
     .catch(() => {
@@ -179,7 +192,7 @@ function newSFX(kind = "shuffle") {
       for (let i = 0; i < 3; i++) {
         const d = i * 0.057;
         transient(4800, 1700, 0.14, 0.14, 0.35, d, 0.001, 3);
-        for (const f of [1480, 2329, 3590])
+        for (const f of [1110, 1720])
           transient(f, f * 0.99, 0.29, 0.014, 0.35, d, 0.002, 1, true);
       }
       tap(180, 0.35, 0.14);
@@ -236,7 +249,7 @@ function spellSound(id) {
   transient(thump, 44, 0.48, 0.14, dir * 0.39, flight, 0.008, 1, true);
   transient(enemy ? 540 : 830, 125, 0.49, 0.38, dir * 0.4, flight);
   if (slash || type === 1) {
-    for (const f of [1350, 2290, 3821])
+    for (const f of [890, 1620])
       transient(f, f * 0.95, 0.46, 0.012, dir * 0.45, flight, 0.001, 1, true);
   } else if (type === 0 || type === 3) {
     for (let i = 0; i < 6; i++)
@@ -273,9 +286,13 @@ function mixer() {
             '"></label>',
         )
         .join("") +
-      '</div><p>Сумерки · Veni Emmanuel<br>Lo-fi ambient · по напеву из издания 1856 года</p><button id="muteAll"></button>',
+      '</div><p>Зелёная долина · Greensleeves<br>Арфа и виолончели · напев из издания 1859 года</p><button id="nature"></button><button id="muteAll"></button>',
   );
   function refresh() {
+    $("#nature").textContent = natureOnly
+      ? "Вернуть музыку"
+      : "Оставить природу и эффекты";
+    $("#nature").ariaPressed = String(natureOnly);
     $("#muteAll").textContent = sound ? "Выключить звук" : "Включить звук";
     $(".togglesound").innerHTML = $("#sound").innerHTML = icon(
       sound ? "sound" : "mute",
@@ -286,6 +303,13 @@ function mixer() {
     awaken();
     levels();
   }
+  $("#nature").onclick = () => {
+    natureOnly = !natureOnly;
+    try {
+      localStorage["rv-nature"] = JSON.stringify(natureOnly);
+    } catch {}
+    refresh();
+  };
   $("#muteAll").onclick = () => {
     sound = !sound;
     refresh();
@@ -293,6 +317,12 @@ function mixer() {
   for (const el of dialog.querySelectorAll("input")) {
     el.oninput = () => {
       const key = el.dataset.bus;
+      if (key === "music") {
+        natureOnly = false;
+        try {
+          localStorage["rv-nature"] = "false";
+        } catch {}
+      }
       mix[key] = +el.value;
       el.previousElementSibling.value = el.value + "%";
       try {

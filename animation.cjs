@@ -18,7 +18,7 @@ const { chromium } = require("playwright"),
     await p.click("#class1");
     await p.waitForSelector('[data-frame="knight0"]');
     await p.reload();
-    assert.equal(await p.evaluate(() => mix.music), 54);
+    assert.equal(await p.evaluate(() => mix.music), 41);
     await p.click("#sound");
     await p.click("#close");
     await p.waitForFunction(() => track && ctx.state === "running");

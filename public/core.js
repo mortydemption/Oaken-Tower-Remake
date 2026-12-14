@@ -315,7 +315,8 @@ function setup(s) {
       [1, 1, 1.1, 1.52, 1.12, 1.16, 1.14, 1.25, 1.13, 1.09, 1, 1.16][r - 1],
   );
   const delay = k === 4 ? 24 : 32;
-  return {
+  const battle = {
+    deadline: limit,
     hp,
     build,
     harmony,
@@ -365,6 +366,8 @@ function setup(s) {
     totals: s.slots.map(() => ({ damage: 0, guard: 0, heal: 0, casts: 0 })),
     dot: 0,
   };
+  applyHunt(s, battle);
+  return battle;
 }
 function tick(s, b) {
   const t = ++b.turn;
@@ -400,6 +403,7 @@ function tick(s, b) {
   if (fired.some((e) => e.id === 3)) b.fire = Math.max(50, b.fire);
   for (const event of fired) {
     event.gear = equipCast(s, b, event);
+    markCast(s, b, event);
     slow += event.gear.slow;
   }
   for (const { i, id, m, gear } of fired) {
@@ -592,6 +596,7 @@ function tick(s, b) {
     }
     const damage = Math.round(
       directPower(b, i, id, n, m, gear.path) *
+        (s.marks?.[i] === 0 ? 1.1 : 1) *
         (b.harmony[0] && school(id) === 0 ? 1.2 : 1) *
         (1 + 0.18 * s.perks.includes(1)) *
         (b.harmony[3] && school(slots[i].id) === 3 ? 1.25 : 1) *
@@ -623,6 +628,9 @@ function tick(s, b) {
   if (!b.next && b.enemy) {
     b.next = b.delay;
     b.hits++;
+    if (s.hunt === 2)
+      b.enemy = Math.min(b.max, b.enemy + Math.ceil(b.max * 0.08));
+    if (s.hunt === 5) b.armor += Math.ceil(b.max * 0.1);
     ret = b.atk * (b.k === 4 && b.hits % 3 === 0 ? 2 : 1);
     if (b.k === 6) b.armor += 8;
     if (b.k === 7 && b.hits % 2 === 0) ret = Math.round(ret * 1.4);
@@ -634,6 +642,6 @@ function tick(s, b) {
     if (b.k === 3) b.atk += 2;
     if (b.k === 5 && b.hits % 2 === 0) b.armor += 12;
   }
-  if (t >= limit && b.enemy) b.hp = 0;
+  if (t >= b.deadline && b.enemy) b.hp = 0;
   return { fired, hit, ret, heal, guard, absorb, poison, burn, blocked };
 }
