@@ -861,6 +861,11 @@ function start({ confirmed = false } = {}) {
   $("#wideTimer").textContent = Math.ceil(b.deadline / 10) + " с";
 
   log("Бой начался. " + foes[b.k] + " · " + traits[b.k] + ".");
+  if (b.charm) {
+    const [name, effect] = trailFinds[b.charm - 1];
+    log("Оберег · " + name + ". " + effect);
+    pop("#hero", name, "#96f6d2", 2);
+  }
   startReactions();
   stats();
   schedule();

@@ -28,7 +28,8 @@ const {
   practice,
   earned,
 } = Function(
-  fs.readFileSync("public/city.js", "utf8") +
+  fs.readFileSync("public/trails.js", "utf8") +
+    fs.readFileSync("public/city.js", "utf8") +
     fs.readFileSync("public/core.js", "utf8") +
     fs.readFileSync("public/equipment.js", "utf8") +
     fs.readFileSync("public/paths.js", "utf8") +
