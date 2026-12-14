@@ -79,6 +79,20 @@ function modal(title, body, actions = {}, dismiss = true) {
     if (!dismiss) e.preventDefault();
   };
   if (dismiss) $("#close").onclick = () => dialog.close();
+  let controls = dialog;
+  if (
+    Object.keys(actions).length &&
+    dialog.querySelector(":scope > .info") &&
+    dialog.querySelector(":scope > [data-preview]")
+  ) {
+    const pair = document.createElement("div"),
+      text = document.createElement("section");
+    pair.className = "itemColumns";
+    while (dialog.children.length > 1) text.append(dialog.children[1]);
+    controls = document.createElement("section");
+    pair.append(text, controls);
+    dialog.append(pair);
+  }
   for (let [key, fn] of Object.entries(actions)) {
     let el = document.createElement("button");
     el.innerHTML = key.replace(/^!/, "");
@@ -87,7 +101,7 @@ function modal(title, body, actions = {}, dismiss = true) {
       dialog.close();
       fn();
     };
-    dialog.append(el);
+    controls.append(el);
   }
   dialog.showModal();
   dialog.scrollTop = 0;
@@ -328,6 +342,10 @@ function draw() {
   hideTip();
   s = migrate(s);
   delete s.unclaimed;
+  if (document.body.classList.contains("combat")) {
+    document.body.classList.remove("alternatePane");
+    $("#loadout").scrollTop = 0;
+  }
   document.body.classList.remove("combat", "paused");
   save();
   b = setup(s);
@@ -465,6 +483,9 @@ function draw() {
     };
   });
   renderLinks();
+  $("#bonds").scrollLeft = 0;
+  $("#relations").insertAdjacentHTML("afterend", btn("plansButton", "Планы"));
+  $("#plansButton").onclick = plansMenu;
   renderGuild();
   $("#play").innerHTML = btn(
     "fight",
@@ -494,6 +515,14 @@ function draw() {
       .join(
         "",
       )}</div><button id="catalog">Книга предметов <span>${items.length}</span></button>`;
+  $(".merchant").insertAdjacentHTML(
+    "afterbegin",
+    btn(
+      "opponentPeek",
+      (s.round % 4 === 0 ? "Босс · " : "") + foes[b.k] + " ›",
+    ),
+  );
+  $("#opponentPeek").onclick = () => scout();
   renderRoad();
   showCalling();
   $("#catalog").onclick = codex;
@@ -584,6 +613,7 @@ function draw() {
     s.shop = keepPinned(s, rerollShop(s));
     fx();
     draw();
+    $("#shop").scrollTop = 0;
     $(".cards").classList.add("dealt");
   };
   document
@@ -808,8 +838,8 @@ function start({ confirmed = false } = {}) {
 
   fightLog = [];
   setupLedger();
-  if (matchMedia("(max-height:500px) and (max-width:960px)").matches)
-    $("#arena").scrollIntoView({ block: "start" });
+  $("#wideTimer").textContent = Math.ceil(b.deadline / 10) + " с";
+
   log("Бой начался. " + foes[b.k] + " · " + traits[b.k] + ".");
   startReactions();
   stats();
@@ -853,6 +883,8 @@ function step() {
   motionTick();
   stats();
   if (Math.min(...b.ready) - b.turn === 6) fx("charge");
+  if (b.turn % 10 === 0)
+    $("#wideTimer").textContent = Math.ceil((b.deadline - b.turn) / 10) + " с";
   $("#turn").textContent =
     "До конца " + Math.ceil((b.deadline - b.turn) / 10) + " с";
   s.slots.forEach((x, i) => {
@@ -1200,6 +1232,7 @@ function result() {
     s.stage = "shop";
     draw();
     window.scrollTo(0, 0);
+    $("#shop").scrollTop = 0;
     $(".cards").classList.add("dealt");
   }
   modal(
@@ -1312,6 +1345,15 @@ $("#menu").onclick = () => {
   );
 };
 $("#manual").onclick = () => $("#help").click();
+const widePhone = matchMedia(
+  "(orientation:landscape) and (max-height:540px) and (max-width:1024px)",
+);
+widePhone.addEventListener("change", () => {
+  document.body.classList.remove("alternatePane");
+  if (widePhone.matches || running) window.scrollTo(0, 0);
+  hideTip();
+  requestAnimationFrame(updateJump);
+});
 initRealm();
 if ("serviceWorker" in navigator && location.protocol !== "file:")
   navigator.serviceWorker.register("sw.js").catch(() => {});
@@ -1444,6 +1486,7 @@ function transfer() {
         !validGuild(a) ||
         !validRoad(a) ||
         !validTalents(a) ||
+        !validPlans(a) ||
         (a.pin != null && (!valid(a.pin, 0, 79) || !a.shop.includes(a.pin))) ||
         !valid(a.round, 1, 12) ||
         (a.unique != null && !valid(a.unique, 80, 95)) ||
@@ -1493,6 +1536,7 @@ function transfer() {
             undo = null;
             s = {
               round: a.round,
+              plans: a.plans,
               talents: a.talents,
               marks: a.marks,
               hunt: a.hunt,
@@ -1530,6 +1574,11 @@ function transfer() {
 
 function mobileActions(combat) {
   const play = $("#play");
+  if (combat) document.body.classList.remove("alternatePane");
+  if (combat) {
+    $("#loadout").scrollTop = 0;
+    $("#shop").scrollTop = 0;
+  }
   play.insertAdjacentHTML(
     "afterbegin",
     '<div class="thumbNav"><button id="jump"></button>' +
@@ -1545,6 +1594,11 @@ function mobileActions(combat) {
   if (combat) $("#journal").onclick = () => $("#openLog").click();
   else $("#revert").onclick = () => $("#undo")?.click();
   $("#jump").onclick = () => {
+    if (widePhone.matches) {
+      document.body.classList.toggle("alternatePane");
+      updateJump();
+      return;
+    }
     const back = $("#jump").dataset.back === "true";
     const offset =
       getComputedStyle($("#loadout")).position === "sticky"
@@ -1560,6 +1614,13 @@ function mobileActions(combat) {
 function updateJump() {
   const button = $("#jump");
   if (!button || !button.offsetWidth) return;
+  if (widePhone.matches) {
+    const alt = document.body.classList.contains("alternatePane");
+    const arena = document.body.classList.contains("combat") !== alt;
+    delete button.dataset.back;
+    button.textContent = arena ? (running ? "Сводка" : "Лавка") : "Арена";
+    return;
+  }
   const remaining =
     document.documentElement.scrollHeight - innerHeight - scrollY;
   const back =

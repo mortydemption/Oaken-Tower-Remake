@@ -128,7 +128,7 @@ function pose(force = false) {
           last ? Math.max(0, 1 - (phase / 4.6) ** 2) : 0,
         )
       : 0;
-  const unitWidth = innerWidth <= 680 ? 0.4 : 0.28;
+  const unitWidth = innerWidth <= 680 || widePhone.matches ? 0.4 : 0.28;
   hero.style.left = 50 + (approach * 39.76) / unitWidth + "%";
   hero.style.bottom = 14 + Math.sin(approach * Math.PI) * 4 + "%";
   const distance = b.next - (t - b.turn),

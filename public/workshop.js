@@ -128,8 +128,21 @@ function screenOptions() {
   stopForInfo();
   modal(
     "Эффекты и управление",
-    '<p>Спокойный режим отключает частицы, вспышки и анимацию перемещения. Позы героев и таймеры сохраняются.</p><button id="detail"></button><p>Пробел — пауза и продолжение боя. Клавиши 1, 2 и 4 меняют скорость. Ctrl или ⌘ + Z отменяет действие до начала боя.</p>',
+    '<p>Спокойный режим отключает частицы, вспышки и анимацию перемещения. Позы героев и таймеры сохраняются.</p><button id="detail"></button><button id="side"></button><p>Пробел — пауза и продолжение боя. Клавиши 1, 2 и 4 меняют скорость. Ctrl или ⌘ + Z отменяет действие до начала боя.</p>',
   );
+  const side = $("#side");
+  const label = () =>
+    (side.textContent =
+      "Горизонтально · снаряжение " +
+      (document.body.classList.contains("swapSides") ? "слева" : "справа"));
+  side.onclick = () => {
+    const flipped = document.body.classList.toggle("swapSides");
+    try {
+      localStorage.rvSide = JSON.stringify(flipped);
+    } catch {}
+    label();
+  };
+  label();
   const button = $("#detail");
   const sync = () => {
     button.textContent = subtle() ? "Эффекты · спокойные" : "Эффекты · полные";
@@ -146,6 +159,7 @@ function screenOptions() {
   };
   sync();
 }
+document.body.classList.toggle("swapSides", storage("rvSide", false) === true);
 document.body.classList.toggle("subtle", storage("rvLight", false) === true);
 window.addEventListener("keydown", (e) => {
   if (
@@ -370,4 +384,153 @@ function purchasePlan(index) {
     dialog.close();
     buy(index, target);
   };
+}
+
+// A plan records positions, never item instances, ranks or currency.
+function capturePlan(game) {
+  return {
+    ids: game.slots.map((x) => x?.id ?? null),
+    talents: game.talents ?? [0, 0, 0],
+    pendant: game.pendant ?? null,
+    anchor: game.anchor ?? null,
+  };
+}
+function validPlans(game) {
+  if (game.plans == null) return true;
+  return (
+    Array.isArray(game.plans) &&
+    game.plans.length === 2 &&
+    game.plans.every((plan) => {
+      if (plan === null) return true;
+      if (
+        !plan ||
+        !Array.isArray(plan.ids) ||
+        plan.ids.length !== 8 ||
+        !Array.isArray(plan.talents) ||
+        !validTalents(plan)
+      )
+        return false;
+      const ids = plan.ids.filter((n) => n !== null);
+      return (
+        new Set(ids).size === ids.length &&
+        ids.every((n) => Number.isInteger(n) && n >= 0 && n < 64) &&
+        (plan.pendant === null
+          ? plan.anchor === null
+          : collection(game).includes(plan.pendant) &&
+            Number.isInteger(plan.anchor) &&
+            plan.anchor >= 0 &&
+            plan.anchor < 8)
+      );
+    })
+  );
+}
+function fitPlan(game, plan) {
+  const stock = new Map(game.slots.filter(Boolean).map((x) => [x.id, x]));
+  const slots = plan.ids.map((id) => {
+    const item = stock.get(id);
+    stock.delete(id);
+    return item ?? null;
+  });
+  // Keep newly purchased items in their current slot whenever possible.
+  game.slots.forEach((x, i) => {
+    if (x && stock.has(x.id) && !slots[i]) {
+      slots[i] = x;
+      stock.delete(x.id);
+    }
+  });
+  for (const x of stock.values()) slots[slots.indexOf(null)] = x;
+  return {
+    ...game,
+    slots,
+    talents: plan.talents.slice(),
+    ...(plan.pendant == null
+      ? {}
+      : { pendant: plan.pendant, anchor: plan.anchor }),
+  };
+}
+function plansMenu() {
+  if (running) return;
+  const plans = s.plans || [null, null];
+  function summary(game) {
+    const trial = practice(game);
+    return (
+      "Урон " +
+      trial.total +
+      " · щит " +
+      trial.guard +
+      " · связки " +
+      new Set(links(game).map((o) => o.title)).size
+    );
+  }
+  modal(
+    "Боевые планы",
+    '<div id="plans"><small>Полигон · 15 с</small><p>Сейчас · ' +
+      summary(s) +
+      '</p><div class="planPair">' +
+      plans
+        .map((plan, i) => {
+          const game = plan && fitPlan(s, plan);
+          const missing = plan?.ids.filter(
+            (id) => id != null && !s.slots.some((x) => x?.id === id),
+          ).length;
+          return (
+            "<section><strong>План " +
+            (i ? "Б" : "А") +
+            "</strong>" +
+            (game
+              ? '<div class="planIcons">' +
+                game.slots.map((x) => (x ? art(x.id) : "<i>·</i>")).join("") +
+                "</div><small>" +
+                summary(game) +
+                "</small><p>" +
+                (s.hero == null
+                  ? ""
+                  : game.talents
+                      .map((choice, t) => callings[s.hero].tiers[t][choice][0])
+                      .join(" · ")) +
+                (game.pendant == null
+                  ? ""
+                  : "<br>" +
+                    items[game.pendant][0] +
+                    " · №" +
+                    (game.anchor + 1)) +
+                "</p>" +
+                (missing
+                  ? "<small>Нет предметов · " + missing + "</small>"
+                  : "") +
+                '<button class="gold" data-applyplan="' +
+                i +
+                '">Применить</button>'
+              : "<p>Свободно</p>") +
+            '<button data-saveplan="' +
+            i +
+            '">' +
+            (plan ? "Перезаписать" : "Запомнить сборку") +
+            "</button></section>"
+          );
+        })
+        .join("") +
+      "</div><small>План запоминает ячейки, таланты и выбранный талисман до конца похода. Сохраняются текущие уровни. Новые покупки займут свободные места, проданные вещи не вернутся. Печати остаются на местах.</small></div>",
+  );
+  for (const el of dialog.querySelectorAll("[data-saveplan]"))
+    el.onclick = () => {
+      const index = +el.dataset.saveplan;
+      takeSnapshot();
+      s.plans = plans.slice();
+      s.plans[index] = capturePlan(s);
+      save();
+      dialog.close();
+      draw();
+      plansMenu();
+    };
+  for (const el of dialog.querySelectorAll("[data-applyplan]"))
+    el.onclick = () => {
+      const game = fitPlan(s, plans[+el.dataset.applyplan]);
+      takeSnapshot();
+      s = game;
+      sel = -1;
+      dialog.close();
+      draw();
+      toast("План применён · можно отменить");
+    };
 }

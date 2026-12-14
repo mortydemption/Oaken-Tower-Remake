@@ -718,7 +718,8 @@ function startReactions() {
   $("#chainFeed").onclick = () => reviewFight("links");
   $("#guide").innerHTML = '<button id="gearFeed">Эффекты снаряжения ↗</button>';
   $("#gearFeed").onclick = () => reviewFight("gear");
-  $("#gearFeed").textContent =
+  $("#gearFeed").innerHTML = '<span class="foeTip"></span>';
+  $("#gearFeed .foeTip").textContent =
     (s.hunt != null ? hunts[s.hunt][0] + " · " : "") + traits[b.k];
   b.pending = [];
   b.onTrigger = (key, i, change) => {

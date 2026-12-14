@@ -1,0 +1,781 @@
+/* Match widePhone in ui.js. Keep the left pane switchable without
+   unmounting the arena, so rotation never restarts a fight. */
+#opponentPeek {
+  display: none;
+}
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 1024px) {
+  :root {
+    --cutL: max(5px, env(safe-area-inset-left));
+    --cutR: max(5px, env(safe-area-inset-right));
+    --topBar: 48px;
+    scroll-padding: 0;
+  }
+  body:has(#game:not([hidden])) {
+    overflow: hidden;
+    min-height: 0;
+  }
+  #game:not([hidden]) {
+    padding: env(safe-area-inset-top) var(--cutR)
+      max(4px, env(safe-area-inset-bottom)) var(--cutL);
+    height: 100vh;
+    height: 100dvh;
+    display: grid;
+    grid-template-rows: var(--topBar) minmax(0, 1fr);
+    gap: 4px;
+  }
+  header .wrap {
+    margin: 0;
+    width: 46%;
+    height: 100%;
+    gap: 3px;
+  }
+  header .logo {
+    font-size: 0;
+    gap: 0;
+    min-width: 30px;
+    min-height: 40px;
+  }
+  header .logo .sigil {
+    width: 29px;
+  }
+  header .route {
+    height: 40px;
+    padding: 0 3px;
+    white-space: nowrap;
+  }
+  header .route span {
+    font-size: 13px;
+    margin: 0;
+  }
+  header .tools {
+    gap: 0;
+  }
+  header .tools button {
+    min-height: 40px;
+    min-width: 34px;
+    width: 38px;
+    padding: 4px;
+  }
+  #lives {
+    gap: 2px;
+    margin-right: 4px;
+  }
+  #lives svg {
+    width: 14px;
+  }
+  #workbench {
+    width: 100%;
+    max-width: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 6px;
+    margin: 0;
+  }
+  #expedition {
+    display: contents;
+  }
+  #workbench #arena,
+  #workbench #shop,
+  #workbench #loadout {
+    grid-area: 1/1;
+    min-height: 0;
+    height: 100%;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    margin: 0;
+    border-radius: 9px;
+  }
+  #workbench #shop,
+  #workbench #loadout {
+    overflow: auto;
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+    scrollbar-color: #ad945d87 transparent;
+  }
+  #workbench #loadout {
+    grid-column: 2;
+    position: relative;
+    top: auto;
+    padding: 0 7px 4px;
+    background: radial-gradient(ellipse at top, #334749, #13252a);
+    border: 1px solid #988052;
+  }
+  body:not(.combat):not(.alternatePane) #arena,
+  body.combat.alternatePane #arena,
+  body:not(.combat).alternatePane #shop,
+  body.combat:not(.alternatePane) #shop {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  #workbench #play {
+    position: fixed;
+    inset: env(safe-area-inset-top) var(--cutR) auto auto;
+    z-index: 11;
+    width: calc((100vw - var(--cutR) - var(--cutL)) * 0.52);
+    height: var(--topBar);
+    padding: 2px 0;
+    background: none;
+    box-shadow: none;
+    border: none;
+    justify-content: flex-end;
+    gap: 5px;
+  }
+  #play .thumbNav {
+    display: flex;
+    align-items: center;
+    justify-content: space-evenly;
+    flex: 1;
+    max-width: none;
+    gap: 4px;
+  }
+  #workbench #play button {
+    height: 40px;
+    min-height: 40px;
+    min-width: 40px;
+    font-size: 14px;
+    padding: 3px 7px;
+    gap: 4px;
+  }
+  #workbench #play #fight {
+    font: 18px p;
+    min-width: 31%;
+  }
+  #workbench #play #revert {
+    font-size: 22px;
+  }
+  #play #jump,
+  #play #pause {
+    flex: 1;
+    max-width: none;
+  }
+  #workbench .command {
+    padding-top: 4px;
+    min-height: 0;
+    gap: 0;
+  }
+  #loadout #guide {
+    font: 12px/1.3 r;
+    max-width: none;
+    width: 100%;
+  }
+  #loadout #calling:not([hidden]) {
+    min-height: 40px;
+    margin: 4px 0 0;
+    padding: 3px 7px;
+    font-size: 14px;
+    gap: 4px;
+  }
+  #calling b,
+  #calling span {
+    font-size: 12px;
+  }
+  #loadout .inventory,
+  .combat #loadout .inventory {
+    position: static;
+    min-height: 36px;
+    display: flex;
+    gap: 5px;
+    pointer-events: auto;
+  }
+  #title {
+    font-size: 16px;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  #title small {
+    font-size: 11px;
+  }
+  .schools {
+    gap: 7px;
+    padding: 2px;
+  }
+  .schools span {
+    font-size: 11px;
+    gap: 3px;
+  }
+  .schools i {
+    width: 7px;
+    height: 7px;
+  }
+  #manual {
+    display: none;
+  }
+  .combat #loadout .inventory #intent {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: space-around;
+    flex-direction: row;
+    gap: 5px;
+    font-size: 12px;
+    height: auto;
+    min-height: 40px;
+    margin: 3px 0;
+    flex-wrap: wrap;
+    pointer-events: auto;
+  }
+  .combat .inventory #resonance {
+    display: none;
+  }
+  #loadout .rack {
+    gap: 6px;
+  }
+  #keepsakes {
+    padding-left: 6px;
+  }
+  #slots,
+  #artifacts {
+    gap: 4px;
+  }
+  #loadout .slot,
+  #loadout .socket {
+    height: clamp(
+      49px,
+      calc((100dvh - 271px - env(safe-area-inset-bottom)) / 2),
+      94px
+    );
+  }
+  .slot .item,
+  .socket .item,
+  .combat .slot .item {
+    width: auto;
+    height: 76%;
+    max-width: 80%;
+    max-height: 76%;
+    aspect-ratio: 1;
+    margin: 0 0 7px;
+  }
+  .tileName {
+    display: none;
+  }
+  #loadout .clock {
+    font-size: 10px;
+    top: auto;
+    bottom: 3px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    background: #07141acc;
+    white-space: nowrap;
+    border-radius: 4px;
+    padding: 0 3px;
+  }
+  .slot em,
+  .socket em {
+    top: 1px;
+    left: 3px;
+    font-size: 10px;
+  }
+  #guild {
+    margin-top: 5px;
+    gap: 4px;
+  }
+  #loadout #guild button {
+    font-size: 12px;
+    min-height: 38px;
+    padding: 3px;
+  }
+  #loadout #bonds {
+    gap: 5px;
+    min-height: 40px;
+  }
+  #relations,
+  .bond {
+    font-size: 12px;
+    gap: 3px;
+    min-height: 32px;
+  }
+  #gearFeed,
+  #chainFeed {
+    font-size: 12px;
+    min-height: 36px;
+    height: auto;
+    white-space: normal;
+    padding: 4px 6px;
+  }
+  .combat #gearFeed {
+    height: 40px;
+  }
+  .chainIcons .item {
+    width: 22px;
+    height: 22px;
+  }
+  #arena #chapter {
+    display: none;
+  }
+  #arena .unit {
+    width: 40%;
+  }
+  #arena .stats {
+    font-size: 15px;
+  }
+  #arena .status {
+    font-size: 11px;
+    gap: 2px;
+  }
+  #arena .actor {
+    height: min(60%, 17vw);
+  }
+  #arena .hp {
+    font-size: 11px;
+  }
+  #shop .merchant {
+    height: 48px;
+    min-height: 48px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 8px;
+    background-position: 60% 36%;
+  }
+  #shop .merchant :is(h2, small) {
+    display: none;
+  }
+  #opponentPeek {
+    display: flex;
+    background: #091419c9;
+    color: #ffdea0;
+    font-size: 13px;
+    border-color: #b89b68;
+    min-height: 38px;
+    padding: 3px 8px;
+  }
+  #workbench #shop .wallet {
+    display: none;
+  }
+  #workbench #shop .bar {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    padding: 3px 8px;
+    min-height: 46px;
+    background: #f0dfbd;
+    border-bottom: 1px solid #bea878;
+  }
+  #shop .bar > span {
+    font-size: 15px;
+  }
+  #shop .bar button {
+    height: 38px;
+    min-height: 38px;
+    font-size: 13px;
+    padding: 4px 9px;
+    min-width: 40px;
+  }
+  #shop #undo {
+    display: none;
+  }
+  #shop .cards {
+    padding: 0 7px;
+    grid-template-rows: none;
+    grid-auto-rows: auto;
+    flex: none;
+  }
+  #shop article,
+  #shop .sold {
+    min-height: 62px;
+    padding: 6px 0;
+    gap: 5px;
+  }
+  #shop .inspect {
+    gap: 7px;
+    min-width: 0;
+  }
+  .inspect strong {
+    font-size: 16px;
+  }
+  .inspect small,
+  .desc {
+    font-size: 12px;
+    line-height: 1.25;
+  }
+  .desc {
+    margin-top: 2px;
+  }
+  .stone {
+    width: 44px;
+  }
+  #shop .purchase {
+    height: 49px;
+    min-height: 49px;
+    width: 59px;
+    font-size: 11px;
+  }
+  #shop .purchase .cost {
+    font-size: 15px;
+  }
+  #shop #catalog {
+    min-height: 42px;
+  }
+  .combat #workbench #shop .bar {
+    background: #13232b;
+  }
+  .combat #shop {
+    padding: 0 6px;
+  }
+  #shop #meters {
+    grid-template-columns: 1fr;
+  }
+  #shop .ledger {
+    display: block;
+  }
+  #shop .combatReadout {
+    font-size: 12px;
+  }
+  dialog {
+    max-height: calc(
+      100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 10px
+    ) !important;
+    max-width: calc(100vw - var(--cutL) - var(--cutR));
+    overscroll-behavior: contain;
+  }
+  dialog[open] > .line:first-child {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    background: #182a32;
+    padding: 4px 0;
+    margin: 0 0 6px;
+  }
+  dialog[open] {
+    padding-block: 0 10px;
+  }
+  dialog #close {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  dialog h2 {
+    font-size: 20px;
+  }
+  dialog.picker {
+    width: min(920px, 96vw);
+    padding-inline: 10px;
+  }
+  .classes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+    margin-top: 5px;
+  }
+  .classes button {
+    height: auto;
+    min-height: clamp(190px, calc(100dvh - 96px), 340px);
+    padding: 0;
+    align-items: flex-end;
+    margin: 0;
+  }
+  .classes button:before {
+    width: 100%;
+    background:
+      linear-gradient(transparent 17%, #06101aca 50%, #081219 90%),
+      url(portraits.webp) var(--pos) 10%/300% auto no-repeat;
+  }
+  .classes span {
+    padding: 8px;
+    gap: 4px;
+    line-height: 1.23;
+  }
+  .classes strong {
+    font-size: 21px;
+  }
+  .classes em {
+    font-size: 10px;
+    letter-spacing: 0.5px;
+  }
+  .classes small,
+  .classes small:last-child {
+    font-size: 12px;
+  }
+  .inner {
+    padding: 8px 0;
+  }
+  .inner .sigil {
+    display: none;
+  }
+  .inner h1 {
+    font-size: clamp(38px, 14dvh, 68px);
+  }
+  .togglesound {
+    right: var(--cutR);
+    top: 10px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 740px) {
+  header .logo,
+  body:not(.combat) #calling span {
+    display: none;
+  }
+  header .tools button {
+    width: 32px;
+    min-width: 32px;
+  }
+  #workbench #play button {
+    font-size: 12px;
+    padding: 3px 5px;
+  }
+  #workbench #play #fight {
+    font-size: 15px;
+    min-width: 26%;
+  }
+  #play #fight svg {
+    display: none;
+  }
+  #workbench #loadout {
+    padding-inline: 4px;
+  }
+  #loadout #guild button {
+    font-size: 11px;
+  }
+  #loadout #calling:not([hidden]) {
+    font-size: 12px;
+  }
+  #shop .bar > span {
+    font-size: 13px;
+  }
+  #shop .inspect strong {
+    font-size: 14px;
+  }
+  #shop .stone {
+    width: 37px;
+  }
+  #shop .purchase {
+    width: 54px;
+  }
+  #arena .stats {
+    font-size: 13px;
+  }
+}
+#plansButton {
+  min-height: 35px;
+  font-size: 13px;
+  padding: 4px 8px;
+  color: #f6dcaa;
+  border-color: #947751;
+}
+.combat #plansButton {
+  display: none;
+}
+dialog:has(#plans) {
+  width: min(640px, 95vw);
+}
+#plans small {
+  font-size: 13px;
+  color: #c4d2d3;
+}
+#plans p {
+  font-size: 14px;
+  margin: 6px 0;
+}
+.planPair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 10px 0;
+}
+.planPair section {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  border-radius: 8px;
+  border: 1px solid #a48e60;
+  padding: 9px;
+  background: #111f27;
+}
+.planPair strong {
+  font: 18px p;
+  color: #ffdb97;
+}
+.planPair button {
+  font-size: 14px;
+  min-height: 42px;
+  padding: 5px;
+}
+.planIcons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  align-items: center;
+  justify-items: center;
+  gap: 4px;
+  margin: 8px auto;
+}
+.planIcons .item,
+.planIcons i {
+  width: 35px;
+  height: 35px;
+}
+@media (max-width: 520px) {
+  .planPair {
+    grid-template-columns: 1fr;
+  }
+  .planIcons {
+    grid-template-columns: repeat(8, 1fr);
+  }
+  .planIcons .item,
+  .planIcons i {
+    width: 23px;
+    height: 23px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 1024px) {
+  .swapSides #workbench #loadout {
+    grid-column: 1;
+  }
+  .swapSides #workbench #arena,
+  .swapSides #workbench #shop {
+    grid-column: 2;
+  }
+  .combat #loadout .slot,
+  .combat #loadout .socket {
+    height: clamp(
+      46px,
+      calc((100dvh - 249px - env(safe-area-inset-bottom)) / 2),
+      94px
+    );
+  }
+  #loadout #plansButton {
+    font-size: 12px;
+    padding: 4px 6px;
+  }
+  #workbench #loadout .command {
+    padding-bottom: 3px;
+  }
+  .combat #workbench #loadout .command {
+    padding-block: 0;
+    border: none;
+  }
+  #workbench #loadout .slot,
+  #workbench #loadout .socket {
+    max-height: calc(12vw - 12px);
+  }
+  #workbench #loadout {
+    scroll-padding-block: 5px;
+  }
+  #workbench #shop {
+    scroll-padding-top: 50px;
+  }
+  dialog:has(#events) #logTabs {
+    top: 48px;
+  }
+  #resumeLog {
+    bottom: 0;
+  }
+  #home .inner {
+    margin-left: max(env(safe-area-inset-left), 4vw);
+  }
+  dialog:has(#talentTree) {
+    width: min(760px, 94vw);
+  }
+  #talentTree {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr);
+    column-gap: 14px;
+    align-content: start;
+    align-items: start;
+  }
+  #talentTree > :not(#ranks, #talentList, #choiceStats) {
+    grid-column: 1;
+  }
+  #talentTree #ranks {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  #talentTree #talentList {
+    grid-column: 2;
+    grid-row: 2/6;
+  }
+  #talentTree #choiceStats {
+    grid-column: 1/3;
+  }
+  #talentTree button {
+    font-size: 13px;
+    margin: 3px 0;
+    padding: 5px;
+    min-height: 38px;
+  }
+  #talentTree #ranks button {
+    font-size: 12px;
+  }
+  #talentTree .giftName {
+    font-size: 16px;
+  }
+  #talentTree #talentList button {
+    gap: 1px;
+  }
+  #talentTree + #learn {
+    margin: 6px 0 0;
+  }
+}
+#wideTimer {
+  display: none;
+}
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 1024px) {
+  .combat #wideTimer {
+    display: block;
+    position: absolute;
+    top: 5px;
+    left: 50%;
+    translate: -50%;
+    color: #ffe6a6;
+    text-shadow: 0 1px 3px #000;
+    background: #0d192bb0;
+    font-size: 11px;
+    padding: 2px 5px;
+    border-radius: 6px;
+    pointer-events: none;
+  }
+  #gearFeed .foeTip {
+    display: none;
+  }
+  #gearFeed:has(.foeTip):after {
+    content: "Эффекты снаряжения ↗";
+  }
+  #loadout #bonds {
+    overflow-anchor: none;
+    justify-content: flex-start;
+  }
+  #loadout .command #guide {
+    line-height: 1.26;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 1024px) {
+  dialog:has(.itemColumns) {
+    width: min(800px, calc(100vw - var(--cutL) - var(--cutR) - 6px));
+    padding-inline: 14px;
+  }
+  .itemColumns {
+    display: grid;
+    grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 14px;
+  }
+  .itemColumns section:last-child {
+    position: sticky;
+    top: 54px;
+    max-height: calc(100dvh - 90px - env(safe-area-inset-bottom));
+    overflow: auto;
+    scroll-padding: 4px;
+  }
+  .itemColumns section:last-child button {
+    font-size: 14px;
+    min-height: 43px;
+    padding: 5px;
+    margin: 0 0 6px;
+  }
+  .itemColumns section:last-child button.gold {
+    font-size: 16px;
+  }
+  .itemColumns section:first-child {
+    font-size: 14px;
+  }
+  .itemColumns .advice {
+    font-size: 13px;
+  }
+  .itemColumns .info {
+    margin-top: 0;
+  }
+}
+dialog .gold .cost {
+  color: #452608;
+}

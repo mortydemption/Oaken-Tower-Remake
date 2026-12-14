@@ -90,7 +90,12 @@ const { chromium } = require("playwright"),
       await p.waitForTimeout(180);
       await p.tap("#jump");
       await p.waitForTimeout(750);
-      assert(await p.evaluate(() => scrollY > 100));
+      if (width > height) {
+        assert(await p.isVisible("#arena"));
+        assert(!(await p.isVisible("#shop")));
+        assert(await p.isVisible("#slots"));
+        assert.equal(await p.evaluate(() => scrollY), 0);
+      } else assert(await p.evaluate(() => scrollY > 100));
       await p.screenshot({ path: "/tmp/market8-" + width + ".jpg" });
       assert(
         await p.evaluate(
@@ -100,6 +105,7 @@ const { chromium } = require("playwright"),
       await p.tap("#jump");
       await p.waitForTimeout(750);
       assert(await p.evaluate(() => scrollY < 2));
+      if (width > height) assert(await p.isVisible("#shop"));
     }
     await p.tap("#jump");
     await p.waitForTimeout(750);

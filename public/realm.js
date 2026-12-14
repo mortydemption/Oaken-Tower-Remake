@@ -110,6 +110,8 @@ function goHome() {
   homeParticles();
 }
 function playMode(game) {
+  document.body.classList.remove("alternatePane");
+  $("#shop").scrollTop = $("#loadout").scrollTop = 0;
   fightLog = [];
   $("#home").hidden = true;
   $("#game").hidden = false;
@@ -332,7 +334,7 @@ function renderFX() {
   ctx.setTransform(d, 0, 0, d, 0, 0);
   ctx.clearRect(0, 0, w, h);
   ctx.globalCompositeOperation = "lighter";
-  const unitScale = innerWidth <= 680 ? 0.004 : 0.0028;
+  const unitScale = innerWidth <= 680 || widePhone.matches ? 0.004 : 0.0028;
   const pi = Math.PI * 2;
   for (let idx = effects.length - 1; idx >= 0; idx--) {
     const e = effects[idx],
