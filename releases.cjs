@@ -801,18 +801,28 @@ cases[35] = async (p, tap) => {
 cases[36] = async (p, tap) => {
   await tap("#history");
   await tap("#taleLink");
+  // Reproduce the same shop and route in both engines.
+  await p.evaluate(() => {
+    crypto.getRandomValues = (array) => array.fill(42);
+  });
   await tap('[data-storyhero="0"]');
+  await p.evaluate(() => { delete crypto.getRandomValues; });
   const old = await p.evaluate(() => localStorage.runosvet);
   for (let chapter = 0; chapter < 3; chapter++) {
     for (let step = 0; step < 4; step++) {
       if (step === 1)
         await tap(chapter ? '[data-chapterpick="1"]' : "#seaCargo");
+      const cargo = await p.evaluate(() => {
+        const a = sagaRead();
+        return a.cargo ? a.slots.findIndex((s) => s && s.l < 3) : -1;
+      });
+      if (cargo >= 0) {
+        await tap('[data-tile="' + cargo + '"]');
+        await tap("#seaUp");
+        assert.equal(await p.evaluate(() => sagaRead().cargo), false);
+      }
       await p.evaluate(() => {
         const a = sagaRead();
-        if (a.cargo) {
-          a.slots[0].l = 3;
-          a.cargo = false;
-        }
         for (const i of [1, 0, 3, 2, 4, 5]) seaBuy(a, i);
         sagaSave(a);
         seaCamp(a);
@@ -852,7 +862,7 @@ cases[36] = async (p, tap) => {
             if (a.mode === "fork")
               c ? sagaChoice(a, k) : seaChoose(a, k === 1 ? 1 : 2);
             if (a.cargo) {
-              a.slots[0].l = 3;
+              a.slots.find((s) => s && s.l < 3).l++;
               a.cargo = false;
             }
             for (let id of [1, 0, 3, 2, 4, 5]) seaBuy(a, id);
