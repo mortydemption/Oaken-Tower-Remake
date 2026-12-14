@@ -42,6 +42,8 @@ function dailyState() {
 function remember() {
   const ledger = storage("rvHistory", []);
   ledger.unshift({
+    sky: s.sky,
+    hero: s.hero,
     day: s.daily || dayId(),
     daily: !!s.daily,
     won: s.stage === "won",
@@ -70,7 +72,7 @@ function historyModal() {
           records
             .map(
               (r) =>
-                `<div class="record"><b>${r.won ? "Победа" : "Раунд " + r.round}</b><small>${r.daily ? "Испытание · " : ""}${r.day}</small><div>${r.slots
+                `<div class="record"><b>${r.sky ? "★ " + skies[r.sky[0]].name + " · " : ""}${r.hero != null ? heroes[r.hero].name + " · " : ""}${r.won ? "Победа" : "Раунд " + r.round}</b><small>${r.daily ? "Испытание · " : ""}${r.day}</small><div>${r.slots
                   .filter(Boolean)
                   .map((x) => art(x.id) + "<sup>" + roman[x.l] + "</sup>")
                   .join("")}</div></div>`,
@@ -107,6 +109,7 @@ function goHome() {
   $("#game").hidden = true;
   $("#home").hidden = false;
   window.scrollTo(0, 0);
+  homeStars();
   homeParticles();
 }
 function playMode(game) {
@@ -119,7 +122,7 @@ function playMode(game) {
   undo = null;
   s = migrate(game);
   try {
-    sessionStorage.mode = s.daily ? "daily" : "story";
+    sessionStorage.mode = s.sky ? "sky" : s.daily ? "daily" : "story";
   } catch {}
   fx(180);
   draw();
@@ -170,12 +173,13 @@ function initRealm() {
     stopForInfo();
     modal(
       "Путь к короне",
-      chapters
-        .map(
-          (name, i) =>
-            `<div class="map act${i} ${i === chapterNo(s.round) ? "current" : ""}"><small>Глава ${roman[i + 1]} · ${4 * i + 1}–${4 * i + 4}</small><h2>${name}</h2><button data-boss="${4 * i + 4}">Страж · ${foes[setup({ ...s, round: 4 * i + 4 }).k]} ›</button></div>`,
-        )
-        .join("") +
+      routeLaws() +
+        chapters
+          .map(
+            (name, i) =>
+              `<div class="map act${i} ${i === chapterNo(s.round) ? "current" : ""}"><small>Глава ${roman[i + 1]} · ${4 * i + 1}–${4 * i + 4}</small><h2>${name}</h2><button data-boss="${4 * i + 4}">Страж · ${foes[setup({ ...s, round: 4 * i + 4 }).k]} ›</button></div>`,
+          )
+          .join("") +
         "<p>Дары после 3, 6 и 9 раундов. Поражение отнимает одну жизнь.</p>",
     );
     for (const button of dialog.querySelectorAll("[data-boss]"))
@@ -185,6 +189,7 @@ function initRealm() {
   try {
     mode = sessionStorage.mode;
   } catch {}
+  if (mode === "sky") s = storage("rvVoyage", s);
   if (mode === "daily") s = dailyState();
   if (!mode && s.stage === "shop") goHome();
   else playMode(s);
@@ -194,7 +199,11 @@ function drawChapter() {
   $("#arena").className = "act" + act;
   $("#chapter").innerHTML =
     "<small>" +
-    (s.daily ? "Испытание дня" : "Глава " + roman[act + 1]) +
+    (s.sky
+      ? "★ " + skies[s.sky[0]].name
+      : s.daily
+        ? "Испытание дня"
+        : "Глава " + roman[act + 1]) +
     "</small><strong>" +
     chapters[act] +
     "</strong>";
@@ -302,15 +311,17 @@ function castFX(id, lane = 0, style = {}) {
     lane,
     speed: Math.sqrt(s.speed),
     color:
-      id === -4
-        ? callings[style.champion].color
-        : reverse
-          ? "#ff5e28"
-          : id === -2
-            ? "#69dbff"
-            : id === -3
-              ? "#80ff91"
-              : hue(id),
+      id === -5
+        ? skies[style.sign].tone
+        : id === -4
+          ? callings[style.champion].color
+          : reverse
+            ? "#ff5e28"
+            : id === -2
+              ? "#69dbff"
+              : id === -3
+                ? "#80ff91"
+                : hue(id),
     angle: Math.random() * 6.28,
   });
   if (!animating) {
@@ -376,6 +387,10 @@ function renderFX() {
     const shift = rev ? actorShift.hero : actorShift.enemy;
     const end = (rev ? 0.22 : 0.78) + shift,
       start = rev ? 0.72 : Math.min(0.48, 0.22 + (0.23 * h) / w);
+    if (e.id === -5) {
+      starFlash(ctx, e, t, w, h, end);
+      continue;
+    }
     if (e.id === -4) {
       giftFX(ctx, e, t, w, h, end);
       continue;
@@ -540,10 +555,15 @@ function combatTotals() {
 }
 function updateMeters() {
   const total = b.totals.reduce((n, t) => n + t.damage, b.dot);
-  setLabel($("#outputTotal"), total);
+  setLabel(
+    $("#outputTotal"),
+    total + (b.stars?.damage || 0) + (b.gift?.damage || 0),
+  );
   setLabel(
     $("#guardTotal"),
-    b.totals.reduce((n, t) => n + t.guard, 0),
+    b.totals.reduce((n, t) => n + t.guard, 0) +
+      (b.stars?.guard || 0) +
+      (b.gift?.guard || 0),
   );
   setLabel($("#effectTotal"), b.dot);
 

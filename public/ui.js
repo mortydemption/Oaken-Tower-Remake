@@ -52,7 +52,8 @@ try {
 } catch {}
 function save() {
   try {
-    localStorage[s.daily ? "rvDay" : "runosvet"] = JSON.stringify(s);
+    localStorage[s.sky ? "rvVoyage" : s.daily ? "rvDay" : "runosvet"] =
+      JSON.stringify(s);
     localStorage.effects = +sound;
   } catch {}
 }
@@ -365,7 +366,9 @@ function draw() {
     (s.round % 4 === 0 ? "Босс · " : "") + enemyMoves[b.k] + " · Разведка ›";
   $("#scout").classList.toggle("bossRound", s.round % 4 === 0);
   $(".route").innerHTML =
-    "<span>Раунд " +
+    "<span>" +
+    (s.sky ? "★ " : "") +
+    "Раунд " +
     s.round +
     " / 12</span>" +
     Array.from(
@@ -387,6 +390,10 @@ function draw() {
   ).join("");
   $("#sound").innerHTML = icon(sound ? "sound" : "mute");
   $("#menu").innerHTML = icon("menu");
+  $("#hero").classList.toggle(
+    "crowned",
+    s.hero != null && skyBook().heroes[s.hero] === 3,
+  );
   $("#monster").dataset.k = b.k;
   stats();
   const used = s.slots.filter(Boolean).length;
@@ -884,6 +891,7 @@ function step() {
   if (!running || paused) return;
   const {
     fired,
+    star,
     gift,
     hit,
     ret,
@@ -897,6 +905,13 @@ function step() {
     phase,
   } = tick(s, b);
   updateCalling(gift);
+  if (gift && skyEmblem != null)
+    castFX(-5, 0, { phase: true, sign: skyEmblem, crest: true });
+  if (star) {
+    const names = star.signs.map((i) => skies[i].name).join(" + ");
+    castFX(-5, 0, { phase: true, sign: star.signs[0] });
+    pop("#monster", names, skies[star.signs[0]].tone, 2);
+  }
   for (const { id, i, gear } of fired)
     if (armour(id)) {
       const summary = [
@@ -911,7 +926,7 @@ function step() {
   motionTick();
   stats();
   if (Math.min(...b.ready) - b.turn === 6) fx("charge");
-  if (b.turn % 10 === 0)
+  if (b.turn % 10 === 0 || ret)
     $("#wideTimer").textContent = Math.ceil((b.deadline - b.turn) / 10) + " с";
   setLabel(
     $("#turn"),
@@ -921,7 +936,7 @@ function step() {
   // plus casts, pause and the final tick.
   if (s.speed !== 4 || b.turn % 2 === 0 || fired.length || !b.enemy || !b.hp)
     updateCooldowns();
-  if (gift || fired.length || ret || poison || burn) {
+  if (star || gift || fired.length || ret || poison || burn) {
     updateMeters();
     for (const { i } of fired) {
       pulse(i);
@@ -936,6 +951,16 @@ function step() {
     log(
       [
         label,
+        star &&
+          [
+            "★ " + star.signs.map((i) => skies[i].name).join(" + "),
+            star.damage && "урон +" + star.damage,
+            star.guard && "щит +" + star.guard,
+            star.heal && "лечение +" + star.heal,
+            star.signs.includes(5) && "ускорение 0,4 с",
+          ]
+            .filter(Boolean)
+            .join(" · "),
         gift &&
           [b.gift.spec.name + " +" + gift.damage, ...gift.notes].join(" · "),
         hit && "Урон " + hit,
@@ -1001,6 +1026,7 @@ function step() {
       .map((v, i) => ({ ...v, i }))
       .sort((a, b) => b.damage - a.damage)[0];
     s.report = {
+      stars: b.stars,
       mastery: b.gift && [
         b.gift.count,
         b.gift.damage,
@@ -1016,7 +1042,10 @@ function step() {
       damage: best.damage,
       id: s.slots[best.i]?.id ?? 0,
       dot: b.dot,
-      shield: (b.gift?.guard || 0) + b.totals.reduce((a, x) => a + x.guard, 0),
+      shield:
+        (b.stars?.guard || 0) +
+        (b.gift?.guard || 0) +
+        b.totals.reduce((a, x) => a + x.guard, 0),
     };
     running = false;
     let win = !b.enemy;
@@ -1029,6 +1058,10 @@ function step() {
         : win
           ? "reward"
           : "retry";
+    if (win) {
+      s.report.award = bossAward(s);
+      if (s.sky && [4, 8].includes(s.round)) s.fork = skyFork(s);
+    }
     if (win && s.round % 3 === 0 && s.round < 12) s.choices = offers(s);
     const road = currentSite(s);
     if (road?.risk)
@@ -1090,6 +1123,7 @@ function report() {
       "</tbody></table><small>¹ Включая лечение сверх максимума. Яд и горение посчитаны отдельно.</small></details>"
     : "";
   return (
+    starReport(r) +
     '<div class="trophy">' +
     art(r.id) +
     '</div><div class="report">' +
@@ -1151,6 +1185,8 @@ function report() {
   );
 }
 function reset(dismiss = false) {
+  const book = skyBook();
+  const chosen = [0, 0, 0];
   modal(
     "Выберите героя",
     '<div class="classes">' +
@@ -1163,6 +1199,7 @@ function reset(dismiss = false) {
             i * 50 +
             '%"><span><strong>' +
             name +
+            (book.heroes[i] === 3 ? " ♛" : "") +
             "</strong><em>" +
             role +
             " · " +
@@ -1185,13 +1222,49 @@ function reset(dismiss = false) {
     dismiss,
   );
   dialog.classList.add("picker");
+  {
+    const switchers = document.createElement("details");
+    switchers.className = "heroKits";
+    switchers.innerHTML =
+      "<summary>Стартовые комплекты · " +
+      book.heroes.reduce((n, k) => n + Math.min(k, 2), 0) +
+      " / 6</summary><small>Победите стражей в раундах 4 и 8 этим героем, чтобы открыть ещё два варианта старта. За победу над королём герой получит корону.</small>" +
+      heroes
+        .map(
+          (h, i) =>
+            "<div><b>" +
+            h.name +
+            "</b>" +
+            kitSwitch(i, 0, book.heroes[i]) +
+            "</div>",
+        )
+        .join("");
+    dialog.querySelector(".classes").before(switchers);
+    for (const [i, group] of [
+      ...switchers.querySelectorAll(".kitSwitch"),
+    ].entries())
+      for (const el of group.children)
+        el.onclick = () => {
+          chosen[i] = +el.dataset.kit;
+          for (const btn of group.children)
+            btn.setAttribute("aria-pressed", btn === el);
+          const ids = chosen[i] ? legacies[i][chosen[i] - 1][1] : heroes[i].kit;
+          $("#class" + i + " small:last-child").textContent = ids
+            .map((id) => items[id][0])
+            .join(" · ");
+          switchers.open = false;
+        };
+  }
   heroes.forEach(
     (_, i) =>
       ($("#class" + i).onclick = () => {
         dialog.close();
         clearTimeout(timer);
         running = false;
-        const game = embark(i, storage("rvHistory", []).length > 0);
+        const game = embark(i);
+        equipLegacy(game, chosen[i]);
+        if (chosen[i] || storage("rvHistory", []).length)
+          game.shop = roll(game);
         playMode(game);
       }),
   );
@@ -1215,25 +1288,41 @@ function result() {
           .map((x) => items[x.id][0] + " " + x.l)
           .join(", ") +
         ".</p>",
-      s.daily
+      s.sky
         ? {
-            "!В главное меню": () => {
-              sessionStorage.mode = "story";
+            "!В атлас": () => {
+              s = storage("runosvet", fresh());
+              if (s.stage === "shop") {
+                goHome();
+                openAtlas();
+              } else playMode(s);
+            },
+            "В главное меню": () => {
               s = storage("runosvet", fresh());
               if (s.stage === "shop") goHome();
               else playMode(s);
             },
           }
-        : {
-            "!Новый поход": reset,
-            "В главное меню": () => {
-              s = fresh();
-              goHome();
+        : s.daily
+          ? {
+              "!В главное меню": () => {
+                sessionStorage.mode = "story";
+                s = storage("runosvet", fresh());
+                if (s.stage === "shop") goHome();
+                else playMode(s);
+              },
+            }
+          : {
+              "!Новый поход": reset,
+              "В главное меню": () => {
+                s = fresh();
+                goHome();
+              },
             },
-          },
       false,
     );
   function next(id) {
+    if (s.fork) return chooseSky(() => next(id));
     if (id !== undefined) s.perks.push(id);
     delete s.choices;
     delete s.report;
@@ -1269,12 +1358,15 @@ function result() {
           ? "<p class=plus>Охота завершена. В кузнице доступна ещё одна печать.</p>"
           : "<p>Заказ снят. Можно повторить охоту или выбрать обычный бой.</p>"
         : "") +
+      (s.fork
+        ? "<p>Глава завершена. Выберите ещё один закон для вашей сборки.</p>"
+        : "") +
       (s.choices ? "<p>Выберите дар до конца похода.</p>" : ""),
     s.choices
       ? Object.fromEntries(
           s.choices.map((i) => [perks[i].join(" · "), () => next(i)]),
         )
-      : { "!В лавку": () => next() },
+      : { [s.fork ? "!Выбрать созвездие" : "!В лавку"]: () => next() },
     false,
   );
 }
@@ -1344,6 +1436,9 @@ $("#menu").onclick = () => {
       (s.perks.map((i) => perks[i].join(". ")).join(" ") || "пока нет") +
       "</p>",
     {
+      ...(s.sky
+        ? { "Законы звёзд": () => modal("Звёздный атлас", routeLaws()) }
+        : {}),
       "Эффекты и управление": screenOptions,
       ...(fightLog.length ? { "Журнал боя": reviewFight } : {}),
       "Резонанс школ": () => $(".schools").click(),
@@ -1353,14 +1448,18 @@ $("#menu").onclick = () => {
         ? {}
         : {
             "Перенести поход": transfer,
-            "Начать заново": () =>
-              modal(
-                "Завершить поход?",
-                "<p>Текущая сборка будет потеряна.</p>",
-                {
-                  "!Начать новый поход": reset,
-                },
-              ),
+            ...(s.sky
+              ? {}
+              : {
+                  "Начать заново": () =>
+                    modal(
+                      "Завершить поход?",
+                      "<p>Текущая сборка будет потеряна.</p>",
+                      {
+                        "!Начать новый поход": reset,
+                      },
+                    ),
+                }),
           }),
     },
   );
@@ -1479,10 +1578,10 @@ function codex() {
   list();
 }
 function transfer() {
-  const code = btoa(JSON.stringify(s));
+  const code = btoa(JSON.stringify({ ...s, starBook: skyBook() }));
   modal(
     "Перенос похода",
-    '<p>Скопируйте код на другое устройство. Там откройте это же окно, вставьте код и нажмите «Загрузить». Текущий поход на этом устройстве будет заменён.</p><textarea aria-label="Код похода" rows="4"></textarea><p id="notice"></p>',
+    '<p>Скопируйте код на другое устройство. Там откройте это же окно, вставьте код и нажмите «Загрузить». Поход выбранного режима будет заменён. Звёзды, короны и комплекты обоих устройств объединятся здесь.</p><textarea aria-label="Код похода" rows="4"></textarea><p id="notice"></p>',
   );
   const area = $("textarea");
   area.value = code;
@@ -1509,6 +1608,7 @@ function transfer() {
         !validRoad(a) ||
         !validTalents(a) ||
         !validPlans(a) ||
+        !validSky(a) ||
         (a.pin != null && (!valid(a.pin, 0, 79) || !a.shop.includes(a.pin))) ||
         !valid(a.round, 1, 12) ||
         (a.unique != null && !valid(a.unique, 80, 95)) ||
@@ -1547,7 +1647,9 @@ function transfer() {
       dialog.close();
       modal(
         "Загрузить раунд " + a.round + "?",
-        "<p>Текущий поход будет заменён.</p>",
+        a.sky
+          ? "<p>Будет заменён поход Атласа. Обычный поход сохранится.</p>"
+          : "<p>Будет заменён обычный поход.</p>",
         {
           "!Загрузить": () => {
             clearTimeout(timer);
@@ -1557,6 +1659,7 @@ function transfer() {
             delete a.choices;
             undo = null;
             s = {
+              sky: a.sky,
               round: a.round,
               plans: a.plans,
               talents: a.talents,
@@ -1584,7 +1687,8 @@ function transfer() {
               speed: a.speed,
               perks: a.perks,
             };
-            draw();
+            importStars(a.starBook);
+            playMode(s);
           },
         },
       );

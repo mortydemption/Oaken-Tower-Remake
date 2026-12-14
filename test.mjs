@@ -2,6 +2,8 @@ import fs from "node:fs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 const {
+  equipLegacy,
+  skyFork,
   fresh,
   setup,
   tick,
@@ -30,8 +32,9 @@ const {
     fs.readFileSync("public/equipment.js", "utf8") +
     fs.readFileSync("public/paths.js", "utf8") +
     fs.readFileSync("public/mastery.js", "utf8") +
+    fs.readFileSync("public/sky.js", "utf8") +
     fs.readFileSync("public/guild.js", "utf8") +
-    ";return {fresh,setup,tick,roll,items,links,migrate,relicLevel,embark,planRoad,takePendant,settleRoad,currentSite,planVisit,acceptVisit,synergies,service,settleGuild,validGuild,availableHunts,setSeal,practice,earned}",
+    ";return {equipLegacy,skyFork,fresh,setup,tick,roll,items,links,migrate,relicLevel,embark,planRoad,takePendant,settleRoad,currentSite,planVisit,acceptVisit,synergies,service,settleGuild,validGuild,availableHunts,setSeal,practice,earned}",
 )();
 
 function at(ids, time) {
@@ -274,7 +277,9 @@ for (let mode of [
     s.talents = Array(3).fill(
       Number(process.env.BRANCH ?? Math.floor(run / 3) % 3),
     );
-    if (run % 2) s.shop = roll(s);
+    if (process.env.KIT) equipLegacy(s, +process.env.KIT);
+    if (process.env.SKY != null) s.sky = [Number(process.env.SKY)];
+    if (run % 2 || s.sky || s.kit) s.shop = roll(s);
     while (s.lives && s.round <= 12) {
       for (let j = 0; j < 8; j++) {
         const row = (n) => (n >= 64 ? s.relics : s.slots);
@@ -344,6 +349,7 @@ for (let mode of [
             .slice(0, 3);
           s.perks.push([1, 3, 0, 4, 5, 2].find((i) => opts.includes(i)));
         }
+        if (s.sky && [4, 8].includes(s.round)) s.sky.push(skyFork(s)[run % 2]);
         s.round++;
       } else {
         s.lives--;

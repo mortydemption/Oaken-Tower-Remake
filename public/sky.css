@@ -1,0 +1,588 @@
+.homebuttons {
+  margin-top: clamp(20px, 5svh, 60px);
+}
+#atlas {
+  display: flex;
+  gap: 14px;
+  background: linear-gradient(120deg, #0b1d2eee, #223858da);
+  border-color: #92bccb;
+  position: relative;
+  overflow: hidden;
+}
+#atlas small {
+  font: 13px r;
+  color: #ffe3a3;
+}
+#atlas:before {
+  content: "✧";
+  color: #8cdcf6;
+  font-size: 25px;
+}
+.skySign {
+  height: auto;
+  aspect-ratio: 1;
+  width: 54px;
+  display: block;
+  flex: none;
+  overflow: visible;
+  color: var(--tone, currentColor);
+}
+.skySign polyline {
+  stroke: currentColor;
+  stroke-width: 2.4;
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.skySign circle {
+  fill: #fff9df;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+dialog:has(#skyPage) {
+  width: min(960px, 96vw);
+  max-height: 94dvh;
+  padding: 18px 22px;
+  background: radial-gradient(
+    ellipse at 20% 38%,
+    #173945,
+    #10222e 44%,
+    #091620 85%
+  );
+  border: 1px solid #aa9466;
+}
+dialog:has(#skyPage) > .line {
+  margin: 0 0 10px;
+}
+#resumeVoyage {
+  margin: 0 0 8px;
+  color: #ffdc93;
+  min-height: 43px;
+}
+.observatory {
+  display: grid;
+  grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+}
+.skyChart {
+  min-width: 0;
+}
+.orbits {
+  aspect-ratio: 1.1;
+  position: relative;
+  max-width: 490px;
+  margin: auto;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse, #a4b9cd22, transparent 60%),
+    radial-gradient(circle at 59% 32%, #85eaff66 0.8px, transparent 1.2px) 0
+      0/57px 49px,
+    radial-gradient(circle at 26% 52%, #fff7cc42 0.8px, transparent 1px) 0
+      0/43px 67px;
+}
+.vault,
+.vault:before,
+.vault:after {
+  position: absolute;
+  border-radius: 50%;
+  inset: 10%;
+  border: 1px solid #bdac7752;
+  pointer-events: none;
+}
+.vault {
+  background: radial-gradient(
+    ellipse,
+    transparent 30%,
+    #7fe6ff11 31%,
+    transparent 33%,
+    transparent 49%,
+    #e7bc7526 49.6%,
+    transparent 50%,
+    transparent 66%,
+    #f8c67829 66.3%,
+    transparent 66.8%
+  );
+}
+.vault:before,
+.vault:after {
+  content: "";
+  inset: 21%;
+  border-style: dashed;
+}
+.vault:after {
+  inset: -5%;
+  border: 2px dotted #e7c88347;
+}
+.north {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  display: grid;
+  text-align: center;
+  line-height: 1.1;
+  color: #e2c997;
+}
+.north strong {
+  font: clamp(24px, 4vw, 40px)/1 p;
+  color: #ffedc3;
+}
+.north small {
+  font-size: 12px;
+}
+.orbits button {
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  translate: -50% -50%;
+  padding: 2px;
+  width: 31%;
+  gap: 0;
+  font: 15px p;
+  line-height: 1.2;
+  color: #c0d3dc;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  margin: 0;
+}
+.orbits .skySign {
+  width: 43%;
+  max-width: 57px;
+  padding: 5%;
+  border: 1px solid #92a5a94a;
+  background: radial-gradient(#1c3d51, #09121d);
+  border-radius: 50%;
+  margin-bottom: 2px;
+}
+.orbits button[aria-pressed="true"] {
+  color: var(--tone);
+  z-index: 1;
+}
+.orbits button[aria-pressed="true"] .skySign {
+  border-color: var(--tone);
+  box-shadow:
+    0 0 20px color-mix(in srgb, var(--tone) 34%, transparent),
+    inset 0 0 9px #89caff4f;
+  outline: 1px solid #ebd5a580;
+  outline-offset: 3px;
+}
+.skyDots {
+  color: #f5d285;
+  white-space: nowrap;
+  font: 14px Arial;
+  letter-spacing: 1px;
+}
+.skyHeroes,
+.kitSwitch {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.skyHeroes button,
+.kitSwitch button,
+#wearSign {
+  min-height: 44px;
+  font-size: 14px;
+  margin: 0;
+  padding: 4px;
+  gap: 6px;
+}
+.skyHeroes button[aria-pressed="true"],
+.kitSwitch button[aria-pressed="true"] {
+  background: #273f44;
+  color: #ffe5ac;
+  border-color: #e5be75;
+  box-shadow: inset 0 -2px #b59154;
+}
+.skyHeroes i {
+  display: block;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: url(portraits.webp) var(--pos) 10%/300% auto;
+  border: 1px solid #b7a174;
+}
+.skyInfo {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  background: #06111a7a;
+  border: 1px solid #d8c69445;
+  border-radius: 9px;
+  min-width: 0;
+}
+.skyInfo p,
+.skyLaw p {
+  margin: 0;
+  font: 15px/1.4 r;
+}
+.signTitle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #bfad7b4a;
+  padding-bottom: 7px;
+}
+.signTitle strong {
+  font: 26px p;
+  color: var(--tone);
+}
+.skyInfo .price,
+.skyLaw small {
+  color: #ffb49d;
+}
+.skyInfo small,
+.skyRules,
+.battleSky {
+  font-size: 13px;
+  color: #b8d0d8;
+  line-height: 1.45;
+}
+.skyGoal {
+  font-size: 14px;
+  color: #f5da9e;
+  padding: 8px 0;
+  border-top: 1px solid #bba47659;
+}
+#wearSign {
+  color: var(--tone);
+}
+.kitSwitch button {
+  font-size: 12px;
+  flex-direction: column;
+  gap: 0;
+  overflow-wrap: anywhere;
+}
+.kitSwitch button:disabled {
+  opacity: 0.76;
+}
+.kitSwitch small {
+  display: block;
+  font-size: 11px;
+}
+.kitItems {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.kitItems span {
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.kitItems .item {
+  width: 25px;
+  height: 25px;
+}
+#sail {
+  margin: 0;
+  min-height: 46px;
+}
+.skyRules summary,
+.battleSky summary,
+.heroKits summary {
+  color: #eed199;
+  cursor: pointer;
+  padding: 12px 0 5px;
+}
+.skyLaw {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  text-align: left;
+  padding: 8px 4px;
+  color: #e3ecf1;
+}
+.skyLaw b {
+  font: 20px p;
+  color: var(--tone);
+}
+.skyLaw p {
+  font-size: 14px;
+  margin: 5px 0;
+}
+.skyLaw small {
+  font-size: 13px;
+  line-height: 1.4;
+}
+.skyPrize {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  background: linear-gradient(120deg, #89613550, #24313c);
+  padding: 12px;
+  border-block: 1px solid #d3ba7b87;
+  color: #ffdfa3;
+}
+.skyPrize span {
+  display: block;
+  font-size: 14px;
+}
+.heroKits > div {
+  margin: 7px 0;
+  display: grid;
+  gap: 5px;
+  align-items: center;
+  grid-template-columns: 74px 1fr;
+}
+.heroKits b {
+  font-size: 14px;
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .observatory {
+    display: block;
+  }
+  dialog:has(#skyPage) {
+    padding: 0 11px 10px;
+  }
+  dialog:has(#skyPage) > .line {
+    position: sticky;
+    top: 0;
+    background: #102633;
+    z-index: 4;
+    padding: 6px 0;
+    margin: 0;
+  }
+  dialog:has(#skyPage) #close {
+    width: 42px;
+    height: 42px;
+  }
+  .orbits {
+    max-width: min(355px, 44svh);
+    min-width: 255px;
+  }
+  .orbits button {
+    font-size: 13px;
+  }
+  .skyDots {
+    font-size: 12px;
+  }
+  .skyHeroes button {
+    gap: 3px;
+    font-size: 12px;
+  }
+  .skyHeroes i {
+    width: 26px;
+    height: 26px;
+  }
+  .skyInfo {
+    margin-top: 10px;
+    padding: 10px;
+    gap: 7px;
+  }
+  .skyInfo p {
+    font-size: 14px;
+  }
+  .skyGoal {
+    padding: 5px 0;
+  }
+  .heroKits > div {
+    grid-template-columns: 1fr;
+  }
+  .homebuttons {
+    gap: 8px;
+    margin-top: 3svh;
+  }
+  .inner .sigil {
+    width: 7svh;
+  }
+  #atlas {
+    gap: 8px;
+    font-size: 18px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  dialog:has(#skyPage) {
+    padding-inline: 12px;
+  }
+  .observatory {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    gap: 10px;
+    align-items: start;
+  }
+  .skyChart {
+    position: sticky;
+    top: 54px;
+  }
+  .orbits {
+    max-width: min(100%, calc(100dvh - 122px));
+    min-width: 194px;
+  }
+  .orbits button {
+    font-size: 12px;
+  }
+  .skyDots {
+    font-size: 11px;
+  }
+  .skyHeroes i {
+    display: none;
+  }
+  .skyHeroes button {
+    font-size: 12px;
+    min-height: 39px;
+  }
+  .skyInfo {
+    padding: 9px;
+    gap: 6px;
+  }
+  .skyInfo p {
+    font-size: 13px;
+  }
+  .skyInfo .kitItems {
+    display: none;
+  }
+  .homebuttons {
+    margin-top: 8px;
+    gap: 5px;
+  }
+  #atlas {
+    gap: 6px;
+  }
+  #atlas:before {
+    font-size: 16px;
+  }
+  .inner h1 {
+    font-size: min(12svh, 60px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.subtle) .orbits [aria-pressed="true"] polyline,
+  body:not(.subtle) .skyPrize polyline,
+  body:not(.subtle) .skyLaw polyline {
+    stroke-dasharray: 1;
+    animation: constellation 0.8s ease-out;
+  }
+  body:not(.subtle) .orbits [aria-pressed="true"] circle,
+  body:not(.subtle) .skyPrize circle {
+    animation: starRise 0.4s var(--delay) backwards;
+  }
+  body:not(.subtle) .skyPrize {
+    animation: starRise 0.48s ease-out;
+  }
+  body:not(.subtle) .vault:before {
+    animation: orbit 80s linear infinite;
+  }
+}
+@keyframes constellation {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes starRise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes orbit {
+  to {
+    rotate: 360deg;
+  }
+}
+.skyIntro {
+  font-size: 14px;
+  line-height: 1.4;
+  color: #d2dedc;
+  margin-bottom: 10px;
+}
+#skyPage,
+.skyChart,
+.orbits {
+  overflow-anchor: none;
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .skyIntro {
+    font-size: 12px;
+    margin: 0 auto 5px;
+  }
+  .orbits {
+    max-width: min(348px, 35svh);
+    aspect-ratio: 1.12;
+  }
+  .orbits button {
+    font-size: 12px;
+  }
+  .orbits .skySign {
+    width: 38%;
+  }
+  .skyInfo {
+    padding: 8px;
+    gap: 6px;
+  }
+  #skyPage {
+    padding-bottom: 3px;
+  }
+  .skyInfo #sail {
+    min-height: 43px;
+  }
+  .skyInfo .signTitle strong {
+    font-size: 22px;
+  }
+  .kitItems span {
+    font-size: 11px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .skyIntro {
+    display: none;
+  }
+  .skyChart {
+    position: static;
+  }
+  .skyInfo {
+    max-height: calc(100dvh - 88px - env(safe-area-inset-bottom));
+    overflow-y: auto;
+  }
+  .skyInfo #sail {
+    min-height: 40px;
+  }
+  .orbits button {
+    font-size: 11px;
+  }
+  .orbits .skySign {
+    width: 37%;
+  }
+  .orbits {
+    min-width: 180px;
+  }
+  dialog:has(#skyPage) > .line {
+    margin-bottom: 4px;
+  }
+  .skyHeroes button {
+    font-size: 11px;
+  }
+}
+#hero.crowned .stats > b:before {
+  content: "♛ ";
+  color: #ffdb8c;
+  font-family: serif;
+  text-shadow: 0 1px 5px #804419;
+}
+.heroKits small {
+  color: #acc8d2;
+}
+.heroKits {
+  margin-bottom: 6px;
+}
+.heroKits summary {
+  padding-top: 0;
+  min-height: 34px;
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .picker:has(.heroKits) .classes button {
+    min-height: clamp(175px, calc(100dvh - 126px), 320px);
+  }
+}

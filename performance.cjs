@@ -25,8 +25,12 @@ const { chromium } = require("playwright");
     await page.goto(process.env.GAME_URL || "http://localhost:4173");
     await page.click("#enter");
     await page.click("#class1");
-    await page.evaluate(async () => {
+    await page.evaluate(async (atlas) => {
       s.round = 12;
+      if (atlas) {
+        s.sky = [0, 2, 3];
+        skyEmblem = 5;
+      }
       s.slots = [32, 0, 31, 39, 52, 19, 21, 14].map((id) => ({ id, l: 3 }));
       s.relics = [64, 66].map((id) => ({ id, l: 3 }));
       s.unique = 82;
@@ -35,7 +39,7 @@ const { chromium } = require("playwright");
       await Promise.all([...sheets.values()].map((img) => img.decode()));
       start();
       b.hp = b.top = b.enemy = b.max = 10000000;
-    });
+    }, Boolean(process.env.ATLAS));
     await page.waitForTimeout(900);
     const before = await metrics();
     const report = await page.evaluate(
@@ -75,6 +79,7 @@ const { chromium } = require("playwright");
               ticks: b.turn - first,
               writes,
               enemy: b.enemy,
+              stars: b.stars?.counts,
               magic: document.querySelector("#magic").width,
             });
           }

@@ -504,6 +504,7 @@ function setup(s) {
   };
   applyHunt(s, battle);
   roadFight(s, battle);
+  if (s.sky) skySetup(s, battle);
   return battle;
 }
 function tick(s, b) {
@@ -643,7 +644,8 @@ function tick(s, b) {
     totals[i].heal += h;
   }
   b.shield += guard;
-  if (b.gift) b.gift.surplus += Math.max(0, heal + b.hp - b.top);
+  const excess = Math.max(0, heal + b.hp - b.top);
+  if (b.gift) b.gift.surplus += excess;
   heal = Math.min(heal, b.top - b.hp);
   b.hp += heal;
   for (const { i, id, m, gear } of fired) {
@@ -765,6 +767,14 @@ function tick(s, b) {
     b.hp += gift.heal;
     b.shield += gift.guard;
   }
+  const star = s.sky ? skyTick(s, b, fired, excess) : null;
+  if (star) {
+    hit += star.damage;
+    guard += star.guard;
+    heal += star.heal;
+    b.hp += star.heal;
+    b.shield += star.guard;
+  }
   const burn =
       t % 10 === 0 && b.fire
         ? (b.harmony[0] ? 9 : 3) + (b.k === 7 ? 5 : 0) + 2 * b.build.relic[2]
@@ -807,12 +817,18 @@ function tick(s, b) {
       );
       b.gift.blocked = absorb;
     }
+    if (b.stars?.borrowTime && absorb >= 20) {
+      b.stars.borrowTime = false;
+      b.deadline += 20;
+      attack.notes.push("Песочные часы · +2 с");
+    }
     b.shield -= absorb;
     b.hp = Math.max(0, b.hp - ret + absorb);
   }
   if (t >= b.deadline && b.enemy) b.hp = 0;
   return {
     fired,
+    star,
     gift,
     hit,
     ret,
