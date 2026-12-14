@@ -280,6 +280,7 @@ cases[25] = async (p, tap) => {
 cases[26] = async (p, tap) => {
   await tap("#history");
   await tap("#weekly");
+  await tap("#changeRule");
   const code = await p.evaluate(() => {
     const saved = localStorage.runosvet;
     let first;
@@ -466,6 +467,43 @@ cases[27] = async (p, tap) => {
         .catch(() => console.log("Check test cleanup"));
     await other.close();
   }
+};
+
+cases[28] = async (p, tap) => {
+  assert(
+    await p.evaluate(
+      (rows) =>
+        rows.every(([code, t, h, e, k]) => {
+          const r = weekTrial(readWeek(code));
+          return (
+            r.stars === k &&
+            r.run.state.turn === t &&
+            r.run.state.hp === h &&
+            r.run.state.enemy === e
+          );
+        }),
+      require("./docs/r1.json"),
+    ),
+  );
+  await tap("#history");
+  await tap("#weekly");
+  await tap("#weekRun");
+  assert.match(await p.inputValue("#weekString"), /^R2-/);
+  assert(
+    await p.evaluate(() => {
+      let g = embark(1);
+      g.daily = "2026-12-14";
+      g.seed = 42;
+      const a = structuredClone(g);
+      finishRound(g, true, 8);
+      finishRound(a, true, 8);
+      return (
+        JSON.stringify(a) === JSON.stringify(g) &&
+        a.round === 2 &&
+        a.gold === 20
+      );
+    }),
+  );
 };
 
 (async () => {

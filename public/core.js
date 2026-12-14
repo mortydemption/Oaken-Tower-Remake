@@ -519,6 +519,11 @@ function setup(s) {
         (n, i) => n + (i >= 4 === s.siege.night ? 6 : 0),
       );
   }
+  if (s.challenge) {
+    battle.k = s.challenge;
+    battle.max = battle.enemy = [, , , , , 1240, 950, 1100][s.challenge];
+    battle.atk = 46;
+  }
   return battle;
 }
 function tick(s, b) {
@@ -872,4 +877,24 @@ function tick(s, b) {
     attack,
     phase,
   };
+}
+
+function finishRound(s, win, income, id) {
+  if (id !== undefined) s.perks.push(id);
+  delete s.choices;
+  delete s.report;
+  s.gold += income;
+  settleGuild(s, win);
+  if (win) {
+    s.round++;
+    planVisit(s);
+    planRoad(s);
+  }
+  let offers = roll(s);
+  const free = offers.filter((n) => !s.shop.includes(n));
+  s.shop = s.locked
+    ? s.shop.map((n) => n ?? free.shift())
+    : keepPinned(s, offers);
+  s.locked = false;
+  s.stage = "shop";
 }

@@ -103,6 +103,25 @@ function historyModal() {
     );
   $("#designs").onclick = designList;
   $("#backup").onclick = vault;
+  $("#libraryNav").insertAdjacentHTML(
+    "beforeend",
+    btn("goal", storage("rvGoal", false) ? "Сменить цель" : "Выбрать цель"),
+  );
+  $("#goal").onclick = () => {
+    const set = (k) => {
+      localStorage.rvGoal = JSON.stringify(k);
+      homePanel();
+    };
+    modal(
+      "Моя цель",
+      "<p>Подсказка появится на главной после завершения похода.</p>",
+      {
+        "Собрать звёзды": () => set("stars"),
+        "Освоить оружие": () => set("school"),
+        Скрыть: () => set(false),
+      },
+    );
+  };
   $("#cloud").onclick = () => cloudPanel();
   $("#weekly").onclick = () => weekly();
   dialog.querySelectorAll(".record").forEach((el, i) => {

@@ -1370,23 +1370,7 @@ function result() {
     );
   function next(id) {
     if (s.fork) return chooseSky(() => next(id));
-    if (id !== undefined) s.perks.push(id);
-    delete s.choices;
-    delete s.report;
-    s.gold += income;
-    settleGuild(s, win);
-    if (win) {
-      s.round++;
-      planVisit(s);
-      planRoad(s);
-    }
-    let offers = roll(s);
-    const free = offers.filter((n) => !s.shop.includes(n));
-    s.shop = s.locked
-      ? s.shop.map((n) => n ?? free.shift())
-      : keepPinned(s, offers);
-    s.locked = false;
-    s.stage = "shop";
+    finishRound(s, win, income, id);
     draw();
     window.scrollTo(0, 0);
     $("#shop").scrollTop = 0;

@@ -1,6 +1,6 @@
 const shellHash =
-  "b435e4b9b2934ccdb0ad359da6df7d2355648644a5def45f84ee04a342d8c50b";
-const version = "runosvet-v27-" + shellHash.slice(0, 12);
+  "b7387cbae97b25a1dc3b4911797683c748dfb4e4efebb4c23574bd55f0523ddb";
+const version = "runosvet-v28-" + shellHash.slice(0, 12);
 const files = [
   "./",
   "index.html",

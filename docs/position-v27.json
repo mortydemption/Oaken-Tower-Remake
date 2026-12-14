@@ -1,0 +1,258 @@
+{
+  "engineHash": "cbadf1a3514fa0db7dec2fde6d64b3ed2e730ab42502f1014a3629e914164832",
+  "seeds": 1000,
+  "items": 112,
+  "recipes": 86,
+  "runs": 9000,
+  "wins": 5225,
+  "heroes": [
+    {
+      "name": "Альден",
+      "wins": 1960,
+      "byPath": [
+        647,
+        643,
+        670
+      ]
+    },
+    {
+      "name": "Роланд",
+      "wins": 1833,
+      "byPath": [
+        617,
+        594,
+        622
+      ]
+    },
+    {
+      "name": "Эйра",
+      "wins": 1432,
+      "byPath": [
+        447,
+        482,
+        503
+      ]
+    }
+  ],
+  "rounds": [
+    {
+      "round": 1,
+      "reached": 9000,
+      "firstLoss": 0,
+      "reversible": 0,
+      "maxLinksWin": 0,
+      "eliminated": 0
+    },
+    {
+      "round": 2,
+      "reached": 9000,
+      "firstLoss": 0,
+      "reversible": 0,
+      "maxLinksWin": 0,
+      "eliminated": 0
+    },
+    {
+      "round": 3,
+      "reached": 9000,
+      "firstLoss": 0,
+      "reversible": 0,
+      "maxLinksWin": 0,
+      "eliminated": 0
+    },
+    {
+      "round": 4,
+      "reached": 9000,
+      "firstLoss": 4,
+      "reversible": 4,
+      "maxLinksWin": 4,
+      "eliminated": 0
+    },
+    {
+      "round": 5,
+      "reached": 9000,
+      "firstLoss": 26,
+      "reversible": 24,
+      "maxLinksWin": 10,
+      "eliminated": 3
+    },
+    {
+      "round": 6,
+      "reached": 8997,
+      "firstLoss": 117,
+      "reversible": 82,
+      "maxLinksWin": 59,
+      "eliminated": 15
+    },
+    {
+      "round": 7,
+      "reached": 8982,
+      "firstLoss": 159,
+      "reversible": 117,
+      "maxLinksWin": 51,
+      "eliminated": 46
+    },
+    {
+      "round": 8,
+      "reached": 8936,
+      "firstLoss": 1172,
+      "reversible": 728,
+      "maxLinksWin": 358,
+      "eliminated": 616
+    },
+    {
+      "round": 9,
+      "reached": 8320,
+      "firstLoss": 682,
+      "reversible": 425,
+      "maxLinksWin": 227,
+      "eliminated": 341
+    },
+    {
+      "round": 10,
+      "reached": 7979,
+      "firstLoss": 647,
+      "reversible": 463,
+      "maxLinksWin": 246,
+      "eliminated": 370
+    },
+    {
+      "round": 11,
+      "reached": 7609,
+      "firstLoss": 2416,
+      "reversible": 1355,
+      "maxLinksWin": 639,
+      "eliminated": 1710
+    },
+    {
+      "round": 12,
+      "reached": 5899,
+      "firstLoss": 941,
+      "reversible": 663,
+      "maxLinksWin": 373,
+      "eliminated": 674
+    }
+  ],
+  "example": {
+    "game": {
+      "round": 8,
+      "unclaimed": true,
+      "lives": 3,
+      "gold": 1,
+      "slots": [
+        {
+          "id": 32,
+          "l": 3
+        },
+        {
+          "id": 52,
+          "l": 3
+        },
+        {
+          "id": 43,
+          "l": 2
+        },
+        {
+          "id": 23,
+          "l": 2
+        },
+        {
+          "id": 12,
+          "l": 2
+        },
+        {
+          "id": 46,
+          "l": 3
+        },
+        {
+          "id": 44,
+          "l": 2
+        },
+        {
+          "id": 57,
+          "l": 2
+        }
+      ],
+      "relics": [
+        {
+          "id": 65,
+          "l": 1
+        },
+        {
+          "id": 72,
+          "l": 1
+        }
+      ],
+      "shop": [
+        39,
+        21,
+        null,
+        null,
+        27
+      ],
+      "perks": [
+        1,
+        0
+      ],
+      "locked": false,
+      "stage": "shop",
+      "speed": 1,
+      "hero": 1,
+      "talents": [
+        0,
+        0,
+        0
+      ],
+      "road": [
+        {
+          "round": 2,
+          "site": 5,
+          "choice": 1,
+          "risk": false
+        },
+        {
+          "round": 5,
+          "site": 0,
+          "choice": 1,
+          "risk": false
+        },
+        {
+          "round": 8,
+          "site": 6,
+          "choice": 1,
+          "risk": false
+        }
+      ],
+      "pendant": 109,
+      "anchor": 0,
+      "met": [
+        1,
+        0
+      ],
+      "unique": 80
+    },
+    "seedIndex": 7,
+    "hero": "Роланд",
+    "path": 1,
+    "round": 8,
+    "enemyHP": 127,
+    "slots": [
+      "Стальной меч 3",
+      "Дубовый щит 3",
+      "Праща 2",
+      "Полнолуние 2",
+      "Молния 2",
+      "Дубовый посох 3",
+      "Алебарда 2",
+      "Колчан 2"
+    ],
+    "swap": [
+      1,
+      3
+    ],
+    "hp": 4,
+    "added": [
+      "Громовой залп",
+      "Клятва стража"
+    ]
+  }
+}

@@ -107,7 +107,20 @@ function homePanel() {
           daily.round + " / 12"
       : "Новый",
   );
-  $("#archive").innerHTML = glyph("book") + "Предметы";
+  if (normal.unclaimed && storage("rvGoal", false)) {
+    if (storage("rvGoal", "") === "stars")
+      $("#atlas small").textContent = "Моя цель · собрать звёзды";
+    else $("#archive").title = "Освоить оружие";
+  }
+  $("#archive").innerHTML =
+    glyph("book") +
+    (normal.unclaimed && storage("rvGoal", "") === "school"
+      ? "К урокам"
+      : "Предметы");
+  $("#archive").onclick =
+    normal.unclaimed && storage("rvGoal", "") === "school"
+      ? () => academy(0)
+      : codex;
   $("#history").innerHTML = glyph("history") + "Летопись";
   $("#howToPlay").innerHTML = glyph("compass") + "Как играть";
   $("#howToPlay").onclick = () => fieldGuide(0, true);

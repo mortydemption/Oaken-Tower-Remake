@@ -2,7 +2,78 @@
 const weekEpoch = Date.UTC(2026, 10, 16),
   weekAt = (at = Date.now()) =>
     Math.max(0, Math.floor((at - weekEpoch) / 604800000));
-function weekBoard(n) {
+const weekRules = [
+  [
+    7,
+    2,
+    "Поддержите огонь при ледяном дыхании",
+    "Сохраните 1 монету",
+    [0, 17, 1, 4, 6, 52, 39, 15, 25, 50],
+  ],
+  [
+    6,
+    1,
+    "Сорвите щит тремя источниками урона или ядом",
+    "Не берите броню сверх стартовой",
+    [9, 10, 8, 1, 12, 32, 54, 5, 0, 55],
+  ],
+  [
+    5,
+    0,
+    "Защитите метку соседней бронёй или двумя школами",
+    "Сохраните отмеченную вещь сверху",
+    [52, 50, 0, 4, 8, 9, 12, 35, 39, 6],
+  ],
+  [
+    7,
+    1,
+    "Погасите дыхание горением",
+    "Выиграйте без артефактов",
+    [17, 19, 3, 1, 0, 54, 4, 11, 10, 6],
+  ],
+  [
+    6,
+    0,
+    "Сорвите щит тремя источниками урона или ядом",
+    "Сохраните 1 монету",
+    [9, 24, 1, 12, 5, 15, 41, 4, 50, 6],
+  ],
+  [
+    5,
+    2,
+    "Защитите метку соседней бронёй или двумя школами",
+    "Сохраните отмеченную вещь снизу",
+    [50, 54, 20, 24, 9, 4, 1, 12, 37, 35],
+  ],
+];
+function weekBoard(n, r2 = false) {
+  if (r2) {
+    const rule = weekRules[n % 6],
+      g = embark(rule[1]);
+    if (n % 6 === 4) g.slots[4].id = 8;
+    g.daily = "weekly";
+    g.seed = (n + 1) * 1733;
+    g.round = 8;
+    g.challenge = rule[0];
+    g.gold = 4;
+    g.perks = [3];
+    for (const x of g.slots) if (x) x.l = 2;
+    const start = g.slots.filter(Boolean).map((x) => x.id);
+    const stock = [...new Set([...rule[4], ...roll(g), 5, 66, 69])].filter(
+      (id) => !start.includes(id),
+    );
+    return {
+      r2: true,
+      n,
+      g,
+      paths: [1, 0],
+      stock,
+      guest: (n * 3 + 2) % 8,
+      start,
+      path: 0,
+      gift: 0,
+    };
+  }
   const g = embark(n % 3);
   g.daily = "weekly";
   g.seed = Math.imul(n + 521, 2654435761) >>> 0;
@@ -48,7 +119,7 @@ function weekBuy(w, id) {
 }
 function weekCode(w) {
   return (
-    "R1-" +
+    (w.r2 ? "R2-" : "R1-") +
     w.n +
     "-" +
     w.path +
@@ -62,9 +133,10 @@ function weekCode(w) {
   );
 }
 function readWeek(code) {
-  const a = /^R1-(\d{1,6})-([01])([01])-([\da-z]{20})$/.exec(code);
-  if (!a || +a[1] > weekAt()) throw Error();
-  const w = weekBoard(+a[1]),
+  const a = /^R[12]-(\d{1,6})-([01])([01])-([\da-z]{20})$/.exec(code);
+  if (!a || +a[1] > (code[1] === "2" ? Math.max(5, weekAt()) : weekAt()))
+    throw Error();
+  const w = weekBoard(+a[1], code[1] === "2"),
     seen = new Set();
   w.path = +a[2];
   w.gift = +a[3];
@@ -104,6 +176,19 @@ function weekTrial(w) {
     !w.g.slots.some((x) => x && weapon(x.id) && x.l > 2),
     hits >= 3,
   ];
+  if (w.r2) {
+    const e = run.events.find((x) => x.move?.special);
+    goals[0] = !!e?.move.counter;
+    goals[1] = [
+      w.g.gold > 0,
+      w.g.slots.filter((x) => x && armour(x.id)).length ===
+        w.start.filter(armour).length,
+      e?.move.target >= 0 && e.move.target < 4,
+      w.g.relics.every((x) => !x),
+      w.g.gold > 0,
+      e?.move.target >= 4,
+    ][w.n % 6];
+  }
   return {
     run,
     hits,
@@ -119,9 +204,11 @@ profileChecks.push((d, check) => {
       check(typeof code === "string" && readWeek(code));
   }
 });
-function weekly(w = weekBoard(weekAt())) {
+function weekly(w = weekBoard(weekAt(), true)) {
   let books = storage("rvWeeks", []),
-    best = books.find((code) => code.startsWith("R1-" + w.n + "-"));
+    best = books.find((code) =>
+      code.startsWith((w.r2 ? "R2-" : "R1-") + w.n + "-"),
+    );
   let result;
   function paint(sel = -1) {
     const { g, n, paths, guest } = w,
@@ -153,24 +240,44 @@ function weekly(w = weekBoard(weekAt())) {
         (n ? btn("weekPrev", "‹ Архив") : "<span></span>") +
         "<b>" +
         new Date(weekEpoch + n * 604800000).toISOString().slice(0, 10) +
-        " · R1</b>" +
-        (n < weekAt() ? btn("weekNext", "Далее ›") : "<span>Сейчас</span>") +
+        (w.r2 ? " · R2</b>" : " · R1</b>") +
+        (n < (w.r2 ? Math.max(5, weekAt()) : weekAt())
+          ? btn("weekNext", "Далее ›")
+          : "<span>Сейчас</span>") +
         "</div>" +
+        btn("changeRule", w.r2 ? "Архив R1 · дракон" : "Открыть R2") +
         "<p>" +
         heroes[g.hero].name +
-        " · Ледяной дракон · " +
+        " · " +
+        foes[g.challenge || 7] +
+        " · " +
         perks[g.perks[0]][0] +
-        "<br>Победите за 40 с. Ещё по звезде за оружие до II уровня и за три пережитых удара.</p>" +
+        (w.r2
+          ? "<br>★ Победа · ★ " +
+            weekRules[n % 6][2] +
+            " при первом особом приёме · ★ " +
+            weekRules[n % 6][3] +
+            ". Без события защиты звезда за него не даётся.</p>"
+          : "<br>Победите за 40 с. Ещё по звезде за оружие до II уровня и за три пережитых удара.</p>") +
         (result
           ? trialSummary(
               result.run,
               "★ " +
                 result.stars +
-                " / 3 · Ударов " +
-                result.hits +
-                " · Оружие " +
-                (result.goals[0] ? "до II" : "III"),
-            ) + trialJournal(result.run)
+                (w.r2
+                  ? " / 3 · " +
+                    result.goals
+                      .map(
+                        (v, i) => (v ? "✓ " : "× ") + ["Защита", "Условие"][i],
+                      )
+                      .join(" · ")
+                  : " / 3 · Ударов " +
+                    result.hits +
+                    " · Оружие " +
+                    (result.goals[0] ? "до II" : "III")),
+            ) +
+            decisiveMoment(result.run) +
+            trialJournal(result.run)
           : "<small>4 монеты на всё. Вещь II уровня или улучшение до III стоит 1. Две ячейки меняются местами по касанию.</small>") +
         trialGrid(g.slots, sel) +
         '<div class="duo">' +
@@ -241,6 +348,7 @@ function weekly(w = weekBoard(weekAt())) {
         (best ? btn("weekBest", "Рекорд ★ " + record) : "") +
         "</div></section>",
     );
+    $("#changeRule").onclick = () => weekly(weekBoard(n, !w.r2));
     const input = $("#weekString");
     input.value = code;
     input.onclick = () => input.select();
@@ -278,10 +386,12 @@ function weekly(w = weekBoard(weekAt())) {
         weekBuy(w, pick.id);
         refresh(sel);
       };
-    if ($("#weekPrev")) $("#weekPrev").onclick = () => weekly(weekBoard(n - 1));
-    if ($("#weekNext")) $("#weekNext").onclick = () => weekly(weekBoard(n + 1));
+    if ($("#weekPrev"))
+      $("#weekPrev").onclick = () => weekly(weekBoard(n - 1, w.r2));
+    if ($("#weekNext"))
+      $("#weekNext").onclick = () => weekly(weekBoard(n + 1, w.r2));
     if ($("#weekBest")) $("#weekBest").onclick = () => weekly(readWeek(best));
-    $("#weekClear").onclick = () => weekly(weekBoard(n));
+    $("#weekClear").onclick = () => weekly(weekBoard(n, w.r2));
     $("#weekCopy").onclick = async () => {
       input.value = code;
       try {
@@ -295,7 +405,7 @@ function weekly(w = weekBoard(weekAt())) {
       try {
         weekly(readWeek(input.value.trim()));
       } catch {
-        input.setCustomValidity("Проверьте неделю и код R1");
+        input.setCustomValidity("Проверьте неделю и код R1 или R2");
         input.reportValidity();
         input.oninput = () => input.setCustomValidity("");
       }
@@ -308,7 +418,7 @@ function weekly(w = weekBoard(weekAt())) {
             [
               code,
               ...storage("rvWeeks", []).filter(
-                (k) => !k.startsWith("R1-" + n + "-"),
+                (k) => !k.startsWith((w.r2 ? "R2-" : "R1-") + n + "-"),
               ),
             ].slice(0, 2000),
           );

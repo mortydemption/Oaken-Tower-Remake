@@ -6,8 +6,10 @@ function trial(game) {
     events = [],
     trace = [];
   while (state.hp && state.enemy) {
+    const beforeFire = state.fire;
     const e = tick(g, state),
       t = state.turn;
+    if (beforeFire && !state.fire) state.extinct = t;
     const fired = e.fired.map((x) => x.id);
     trace.push(
       [state.hp, state.enemy, state.shield, state.armor, ...fired].join("/"),
@@ -22,8 +24,18 @@ function trial(game) {
     ) {
       const detail = [
         e.phase,
+        e.attack?.special && [5, 6, 7].includes(state.k)
+          ? e.attack.counter
+            ? "Приём сорван"
+            : state.k === 7
+              ? "Заморозка · " +
+                (state.extinct
+                  ? "огонь погас за " + sec(t - state.extinct) + " с"
+                  : "нет горения")
+              : "Приём прошёл"
+          : "",
         e.gift && state.gift.spec.name,
-        ...fired.map((id) => items[id][0]),
+        ...fired.map((id) => items[id]?.[0] || "Пустое эхо"),
         e.attack &&
           e.attack.name +
             " · удар " +
@@ -39,6 +51,9 @@ function trial(game) {
         hp: state.hp,
         enemy: state.enemy,
         attack: !!e.attack,
+        move: e.attack,
+        source: e.fired.map((x) => x.i),
+        phase: e.phase,
         blocked: e.absorb || 0,
         gift: !!e.gift,
         charge: state.gift?.charge,
@@ -196,6 +211,7 @@ function replayBattle() {
             "изменились показатели") +
           "</p>"
         : "") +
+      decisiveMoment(current || base) +
       trialJournal(current || base) +
       "<small>Учебный повтор не расходует жизни и не выдаёт наград. " +
       (s.stage === "lost"
@@ -232,3 +248,31 @@ function replayBattle() {
 document.addEventListener("click", (e) => {
   if (e.target.closest("#studyLoss")) replayBattle();
 });
+
+function decisiveMoment(run) {
+  const i = run.events.findIndex((e) =>
+    run.state.k === 8
+      ? e.phase
+      : e.move?.special && [5, 6, 7].includes(run.state.k),
+  );
+  if (i < 0) return "";
+  const e = run.events[i];
+  return (
+    '<details class="trialLog"><summary>' +
+    sec(e.t) +
+    " с · " +
+    (run.state.k === 8
+      ? e.phase
+      : e.move.counter
+        ? "Приём сорван"
+        : run.state.k === 7
+          ? "Заморозка ряда"
+          : "Защита не сработала") +
+    "</summary>" +
+    run.events
+      .slice(Math.max(0, i - 2), i + 2)
+      .map((v) => "<p>" + sec(v.t) + " с · " + v.detail + "</p>")
+      .join("") +
+    "</details>"
+  );
+}
