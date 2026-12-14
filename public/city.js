@@ -1,0 +1,763 @@
+// Persistent economy. Combat reads only the expedition's immutable departure snapshot.
+const districts = [
+  "Цитадель",
+  "Лесопилка",
+  "Карьер",
+  "Кузница",
+  "Рынок",
+  "Обсерватория",
+];
+const materials = ["Дерево", "Камень", "Эфир", "Клейма"];
+const cargo = [
+  ["Без припасов", "Сохранить ресурсы", [0, 0, 0, 0]],
+  ["Кошель", "+3 золота", [20, 12, 0, 0]],
+  ["Караван", "2 обновления лавки", [12, 16, 1, 0]],
+  ["Панцирь", "+9 щита в первых 4 раундах", [14, 28, 2, 0]],
+  ["Ядовитый дым", "3 дозы яда в первых 4 раундах", [28, 14, 3, 0]],
+];
+const decrees = ["Снабжение", "Оплот", "Искра"];
+const shiftMs = 600000;
+function cityStart(now = Date.now()) {
+  return {
+    name: "Светлогорье",
+    lv: [1, 0, 0, 0, 0, 0],
+    stock: [32, 31, 3, 0],
+    at: now,
+    orders: [0, 0, 0],
+    done: [0, 0, 0],
+    pack: 0,
+    trade: 0,
+    law: 0,
+    rank: 0,
+    records: [0, 0, 0],
+    era: 0,
+  };
+}
+function validCity(c) {
+  const int = (n, max = 1e9) => Number.isSafeInteger(n) && n >= 0 && n <= max;
+  const row = (v, n, m) =>
+    Array.isArray(v) && v.length === n && v.every((x) => int(x, m));
+  return (
+    c &&
+    typeof c.name === "string" &&
+    /^[\p{L}\d -]{1,18}$/u.test(c.name) &&
+    !!c.name.trim() &&
+    row(c.lv, 6, 10) &&
+    c.lv[0] > 0 &&
+    row(c.stock, 4, Number.MAX_SAFE_INTEGER) &&
+    int(c.at, Number.MAX_SAFE_INTEGER) &&
+    row(c.orders, 3, 100) &&
+    row(c.done, 3) &&
+    int(c.trade, Math.max(0, c.lv[4] - 4)) &&
+    int(c.pack, Math.min(4, c.lv[4])) &&
+    int(c.law, c.lv[0] > 1 ? 2 : 0) &&
+    row(c.records, 3, 20) &&
+    int(c.rank, Math.min(20, Math.max(...c.records) + 1)) &&
+    int(c.era)
+  );
+}
+function validCharter(v) {
+  return (
+    v == null ||
+    (Array.isArray(v) &&
+      v.length === 6 &&
+      v.every(
+        (x, i) =>
+          Number.isInteger(x) && x >= 0 && x <= [10, 10, 10, 2, 4, 20][i],
+      ))
+  );
+}
+function cityRead() {
+  const c = storage("rvCity", null);
+  return validCity(c) ? c : cityStart();
+}
+function cityWrite(c) {
+  try {
+    localStorage.rvCity = JSON.stringify(c);
+    return true;
+  } catch {
+    toast("Город не сохранён. Проверьте свободное место.");
+    return false;
+  }
+}
+function deposit(c, loot) {
+  loot.forEach((n, i) => (c.stock[i] += n));
+}
+function affordable(c, cost) {
+  return cost.every((n, i) => c.stock[i] >= n);
+}
+function spend(c, cost) {
+  if (!affordable(c, cost)) return false;
+  deposit(
+    c,
+    cost.map((n) => -n),
+  );
+  return true;
+}
+function production(c) {
+  return [c.lv[1] + c.era, c.lv[2] + c.era, Math.floor(c.lv[5] / 3), 0];
+}
+function collectCity(c, now = Date.now()) {
+  const elapsed = Math.floor((now - c.at) / shiftMs);
+  if (elapsed < 1) return null;
+  const goods = production(c).map((n) => n * Math.min(72, elapsed));
+  c.at += elapsed * shiftMs;
+  deposit(c, goods);
+  return goods.some(Boolean) ? goods : null;
+}
+function buildCost(c, i) {
+  const n = c.lv[i] + 1,
+    base = 8 + 4 * n + 2 * n * n;
+  if (!i) return [base * 2, base * 2, n * 2, n - 1];
+  return [
+    base + (i === 2 ? 4 : 0),
+    base + (i === 1 ? 0 : 3),
+    i < 3 ? n - 1 : n,
+    Math.floor(n / 4),
+  ];
+}
+function blocked(c, i) {
+  if (c.lv[i] >= 10) return "Достигнут высший уровень";
+  if (i && c.lv[i] >= c.lv[0] + 1) return "Повысьте уровень цитадели";
+  if (!i && c.lv.slice(1).reduce((a, b) => a + b, 0) < 3 * c.lv[0])
+    return (
+      "Уровни районов · " +
+      c.lv.slice(1).reduce((a, b) => a + b, 0) +
+      " из " +
+      3 * c.lv[0]
+    );
+  return "";
+}
+function packPrice(c, i) {
+  return cargo[i][2].map((n, k) =>
+    k < 2 ? Math.ceil(n * (1 - 0.04 * c.lv[4])) : n,
+  );
+}
+const tradeNames = [
+  "Свободная торговля",
+  "Огонь",
+  "Лёд",
+  "Лес",
+  "Эфир",
+  "Оружие",
+  "Броня",
+];
+function tradeOffer(g, trade) {
+  if (!trade) return;
+  // Only the flexible fifth offer changes. Never displace a guaranteed item category.
+  const pool = items
+    .slice(0, 64)
+    .map((_, id) => id)
+    .filter(
+      (id) =>
+        !g.shop.slice(0, 4).includes(id) &&
+        (trade <= 4 ? school(id) === trade - 1 : category(id) === trade - 4),
+    );
+  if (pool.length) g.shop[4] = pool[Math.floor(random(g) * pool.length)];
+}
+function cityLaunch(g) {
+  if (g.daily || g.charter) return;
+  const c = cityRead();
+  collectCity(c);
+  const take = c.pack && spend(c, packPrice(c, c.pack)) ? c.pack : 0;
+  if (c.pack && !take) toast("Припасов не хватило. Поход начат без них.");
+  if (take) c.pack = 0;
+  if (!cityWrite(c)) return;
+  g.charter = [c.lv[0], c.lv[3], c.lv[5], c.law, take, c.rank];
+  g.gold += (take === 1 ? 3 : 0) + (c.law === 0 ? Math.floor(c.lv[0] / 3) : 0);
+  if (take === 2) g.spins = 2;
+  tradeOffer(g, c.trade);
+}
+function cityCombat(g, b) {
+  const [keep, forge, tower, law, pack, rank] = g.charter;
+  b.hp = b.top += Math.floor(keep / 2);
+  b.shield +=
+    Math.ceil(forge / 2) +
+    (law === 1 ? 4 : 0) +
+    (pack === 3 && g.round <= 4 ? 9 : 0);
+  if (pack === 4 && g.round <= 4) b.poison += 3;
+  const start = Math.ceil(tower / 3) + (law === 2 ? 3 : 0);
+  if (start)
+    b.ready = b.ready.map((t, i) =>
+      g.slots[i]
+        ? Math.max(Math.ceil(items[g.slots[i].id][3] / 2), t - start)
+        : t,
+    );
+  if (rank) {
+    b.enemy = b.max = Math.ceil(b.max * (1 + 0.035 * rank));
+    b.atk = Math.ceil(b.atk * (1 + 0.015 * rank));
+  }
+}
+function cityJobs(c) {
+  const n = c.done[1] % 4,
+    m = c.done[2] % 4;
+  return [
+    ["Дозор", "Побеждайте в боях", 3 + (c.done[0] % 3), [10, 10, 2, 0]],
+    [
+      "Цеха",
+      [
+        "Создайте 35 щита за бой",
+        "Нанесите урон ядом или огнём",
+        "Победите с двумя оружиями",
+        "Победите с артефактом",
+      ][n],
+      2,
+      [18, 12, 4, 0],
+    ],
+    [
+      "Совет",
+      [
+        "Одолейте стража",
+        "Выиграйте бой за 15 с",
+        "Победите в охоте",
+        "Пройдите бой с тремя школами",
+      ][m],
+      1,
+      [12, 18, 3, 1],
+    ],
+  ];
+}
+function cityReward(g, win) {
+  const c = cityRead(),
+    offline = collectCity(c),
+    r = g.report,
+    rank = g.charter?.[5] || 0;
+  const boss = g.round % 4 === 0;
+  const factor = 1 + rank * 0.05;
+  const loot = win
+    ? [
+        Math.ceil((4 + g.round) * factor),
+        Math.ceil((3 + g.round) * factor),
+        boss ? 5 : 1,
+        boss ? g.round / 4 : 0,
+      ]
+    : [2, 2, 0, 0];
+  const jobs = [];
+  if (win) {
+    const checks = [
+      true,
+      [
+        r.shield >= 35,
+        r.dot > 0,
+        g.slots.filter((x) => x && x.id >= 32 && x.id < 48).length >= 2,
+        g.relics.some(Boolean),
+      ][c.done[1] % 4],
+      [
+        boss,
+        r.time <= 150,
+        g.hunt != null,
+        affinity(g).filter(Boolean).length >= 3,
+      ][c.done[2] % 4],
+    ];
+    cityJobs(c).forEach(([name, , goal, pay], i) => {
+      if (checks[i] && ++c.orders[i] >= goal) {
+        c.orders[i] = 0;
+        c.done[i]++;
+        jobs.push(i);
+        pay.forEach((n, k) => (loot[k] += n));
+      }
+    });
+  }
+  let record = 0;
+  if (
+    win &&
+    g.round === 12 &&
+    rank > 0 &&
+    g.hero != null &&
+    rank > c.records[g.hero]
+  ) {
+    c.records[g.hero] = record = rank;
+    loot[3] += rank;
+    loot[2] += 10;
+  }
+  deposit(c, loot);
+
+  return cityWrite(c) ? { loot, jobs, record, offline } : null;
+}
+
+const townSigils = [
+  "M3 15 14 4l6 3 1 6-11 9-6-1zM3 15l6 1 1 6m-1-6L20 7",
+  "M2 15 6 6l10-3 6 8-4 9-11 1zM6 6l5 6 11-1m-11 1-4 9",
+  "M12 1 20 10 12 23 4 10zM4 10h16M12 1l-3 9 3 13 3-13z",
+  "M12 2 21 6v10l-9 6-9-6V6zM12 6l2 4 4 2-4 1-2 5-2-5-4-1 4-2z",
+];
+function townGoods(list, stock, labels = false) {
+  return list
+    .map((n, i) =>
+      n || labels
+        ? '<span class="ore ore' +
+          i +
+          (stock && n > stock[i] ? " short" : "") +
+          '" title="' +
+          materials[i] +
+          '" aria-label="' +
+          materials[i] +
+          " " +
+          n +
+          '"><svg viewBox="0 0 24 24"><path d="' +
+          townSigils[i] +
+          '"/></svg>' +
+          (labels ? "<small>" + materials[i] + "</small>" : "") +
+          n +
+          "</span>"
+        : "",
+    )
+    .join("");
+}
+function citySummary(v) {
+  if (!v) return "";
+  const [keep, f, t, law, p, r] = v;
+  return [
+    r && "Рубеж " + r,
+    p && cargo[p][0],
+    keep > 1 && decrees[law],
+    keep > 1 && "+" + Math.floor(keep / 2) + " здоровья",
+    f && "+" + Math.ceil(f / 2) + " щита",
+    t && "Старт −" + Math.ceil(t / 3) / 10 + " с",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+function departure() {
+  const c = cityRead();
+  const info = [
+    citySummary([c.lv[0], c.lv[3], c.lv[5], c.law, c.pack, c.rank]),
+    c.trade && tradeNames[c.trade],
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return info ? '<div class="citizen">' + c.name + " · " + info + "</div>" : "";
+}
+function townReport(r) {
+  if (!r.city) return "";
+  const { loot, jobs, record, offline } = r.city;
+  const c = cityRead(),
+    next = recommendation(c),
+    ready = !blocked(c, next) && affordable(c, buildCost(c, next));
+  return (
+    '<div class="haul"><button data-town>Город ' +
+    townGoods(loot) +
+    (ready ? " <small>↑ " + districts[next] + "</small>" : " ›") +
+    "</button>" +
+    (offline ? "<div>Добыто " + townGoods(offline) + "</div>" : "") +
+    (jobs.length
+      ? "<small>Поручения выполнены · " +
+        jobs.map((i) => cityJobs(cityRead())[i][0]).join(" · ") +
+        "</small>"
+      : "") +
+    (record ? "<small>Новый рекорд · Рубеж " + record + "</small>" : "") +
+    "</div>"
+  );
+}
+function cityHome() {
+  const c = cityRead();
+  $("#town").innerHTML =
+    "<span>Мой город</span><small>" +
+    (!c.lv[1] ? "Освоить" : "Ур. " + c.lv[0] + " · " + c.name) +
+    "</small>";
+  $("#town").onclick = () => openCity("home");
+}
+const districtInfo = [
+  (n) =>
+    "Предел районов " +
+    Math.min(10, n + 1) +
+    " ур. · +" +
+    Math.floor(n / 2) +
+    " здоровья. " +
+    (n < 2 ? "На 2 ур. откроются указы." : "Доступны указы совета."),
+  (n) => "+" + n * 6 + " дерева в час",
+  (n) => "+" + n * 6 + " камня в час",
+  (n) => "+" + Math.ceil(n / 2) + " щита в начале боя",
+  (n) =>
+    Math.min(4, n) +
+    " из 4 припасов · скидка " +
+    n * 4 +
+    "% на дерево и камень" +
+    (n >= 5
+      ? " · Поставка «" + tradeNames[n - 4] + "»"
+      : " · Поставки с 5 ур."),
+  (n) =>
+    "Первая зарядка быстрее на " +
+    Math.ceil(n / 3) / 10 +
+    " с · +" +
+    Math.floor(n / 3) * 6 +
+    " эфира в час",
+];
+function recommendation(c) {
+  const list = [1, 2, 4, 3, 5, 0].filter((i) => !blocked(c, i));
+  return (
+    list.sort(
+      (a, b) =>
+        Number(affordable(c, buildCost(c, b))) -
+          Number(affordable(c, buildCost(c, a))) || c.lv[a] - c.lv[b],
+    )[0] ?? 0
+  );
+}
+function openCity(origin) {
+  let c = cityRead(),
+    selected = recommendation(c),
+    page = 0;
+  const income = collectCity(c);
+  if (income) selected = recommendation(c);
+  cityWrite(c);
+  modal(
+    "Мой город",
+    '<section id="townView"><div id="townTop"><button id="rename"></button><div id="stocks"></div></div><div id="townBody"><div id="valley"></div><div id="council"><nav></nav><div id="townPanel"></div><div id="townNotice" role="status"></div><button class="gold" id="returnTown"></button></div></div></section>',
+  );
+  const map = $("#valley"),
+    panel = $("#townPanel"),
+    notice = $("#townNotice");
+  const view = $("#townView");
+  const leave = () => {
+    dialog.close();
+    if (origin === "result") result();
+    if (origin === "home") cityHome();
+  };
+  $("#close").onclick = leave;
+  dialog.oncancel = (e) => {
+    e.preventDefault();
+    leave();
+  };
+  $("#returnTown").textContent =
+    origin === "home"
+      ? $("#enter").textContent
+      : origin === "result"
+        ? "К итогам боя"
+        : "Вернуться в поход";
+  $("#returnTown").onclick = () => {
+    leave();
+    if (origin === "home") $("#enter").click();
+  };
+  map.innerHTML =
+    c.lv
+      .map((n, i) => (!n ? '<div class="ruin r' + i + '"></div>' : ""))
+      .join("") +
+    '<div class="sunMotes">' +
+    Array.from(
+      { length: 18 },
+      (_, i) =>
+        '<i style="left:' +
+        ((i * 17) % 98) +
+        "%;top:" +
+        (40 + ((i * 31) % 60)) +
+        "%;animation-delay:-" +
+        i * 1.7 +
+        's"></i>',
+    ).join("") +
+    "</div>" +
+    [
+      [52, 32],
+      [16, 46],
+      [83, 46],
+      [21, 77],
+      [51, 77],
+      [82, 77],
+    ]
+      .map(
+        ([x, y], i) =>
+          '<button data-area="' +
+          i +
+          '" style="left:' +
+          x +
+          "%;top:" +
+          y +
+          '%"></button>',
+      )
+      .join("") +
+    '<div id="townHint"></div>';
+  view.querySelector("nav").innerHTML = ["Районы", "Совет", "Припасы", "Рубеж"]
+    .map((t, i) => '<button data-page="' + i + '">' + t + "</button>")
+    .join("");
+  function paint(msg = "", flash = false) {
+    notice.innerHTML = msg;
+    $("#rename").innerHTML =
+      "<span>" +
+      c.name +
+      " <b>✎</b></span><small>Цитадель · " +
+      c.lv[0] +
+      " ур." +
+      (c.era ? " · Эпоха " + (1 + c.era) : "") +
+      "</small>";
+    $("#stocks").innerHTML = townGoods(c.stock, null, true);
+    const rec = recommendation(c);
+    for (const el of map.querySelectorAll("button")) {
+      const i = +el.dataset.area;
+      el.innerHTML = districts[i] + "<b>" + (c.lv[i] || "+") + "</b>";
+      el.classList.toggle("built", !!c.lv[i]);
+      const ruin = map.querySelector(".r" + i);
+      if (ruin && c.lv[i]) {
+        if (subtle()) ruin.remove();
+        else
+          ruin.animate([{ opacity: 1 }, { opacity: 0 }], {
+            duration: 940,
+            fill: "forwards",
+          }).onfinish = () => ruin.remove();
+      }
+      el.classList.toggle(
+        "canBuild",
+        !blocked(c, i) && affordable(c, buildCost(c, i)),
+      );
+      el.setAttribute("aria-pressed", page === 0 && selected === i);
+      if (flash && selected === i && !subtle())
+        el.animate(
+          [
+            { boxShadow: "0 0 0 0 #fff8ac", color: "#fff" },
+            { boxShadow: "0 0 24px 28px #ffce5300" },
+          ],
+          { duration: 820 },
+        );
+    }
+    $("#townHint").textContent = c.lv.every((n) => n === 10)
+      ? "Совет ждёт открытия новой эпохи"
+      : (affordable(c, buildCost(c, rec))
+          ? "Можно улучшить · "
+          : "Следующая цель · ") + districts[rec];
+    view
+      .querySelectorAll("nav button")
+      .forEach((el) =>
+        el.setAttribute("aria-pressed", +el.dataset.page === page),
+      );
+    const i = selected,
+      n = c.lv[i],
+      cost = buildCost(c, i),
+      limit = blocked(c, i);
+    const head = (a, b) => "<small>" + a + "</small><h2>" + b + "</h2>";
+    if (page === 0) {
+      panel.innerHTML =
+        head(n ? "Уровень " + n + " / 10" : "Заброшенный район", districts[i]) +
+        (n ? "<p>" + districtInfo[i](n) + "</p>" : "") +
+        (n < 10
+          ? '<div class="proposal"><small>Следующий уровень · ' +
+            (n + 1) +
+            " ур.</small><p>" +
+            districtInfo[i](n + 1) +
+            "</p><div>" +
+            townGoods(cost, c.stock) +
+            '</div></div><button id="raise" ' +
+            (limit || !affordable(c, cost) ? "disabled" : "") +
+            ">" +
+            (limit ||
+              (affordable(c, cost)
+                ? n
+                  ? "Улучшить"
+                  : "Восстановить"
+                : "Нужны ресурсы")) +
+            "</button>"
+          : "<p>" + limit + "</p>") +
+        (i === 4 ? '<button data-page="2">Выбрать припасы ›</button>' : "") +
+        (production(c).some(Boolean)
+          ? '<div class="shift">В час ' +
+            townGoods(production(c).map((v) => v * 6)) +
+            "</div>"
+          : "") +
+        '<p class="quiet">Доход каждые 10 минут, в том числе до 12 ч вне игры. Побеждайте в боях за ресурсы, стражи дают клейма. Бонусы действуют со следующего похода, кроме испытания дня.</p>' +
+        (rec !== i
+          ? '<button data-area="' +
+            rec +
+            '">К цели · ' +
+            districts[rec] +
+            " ›</button>"
+          : "");
+    }
+    if (page === 1) {
+      const monument = [300, 300, 75, 12];
+      panel.innerHTML =
+        head("Выполнено · " + c.done.reduce((a, b) => a + b, 0), "Поручения") +
+        cityJobs(c)
+          .map(
+            ([title, goal, count, pay], j) =>
+              '<div class="cityJob"><small>' +
+              title +
+              " · " +
+              c.orders[j] +
+              " / " +
+              count +
+              "</small><p>" +
+              goal +
+              "</p>" +
+              townGoods(pay) +
+              "</div>",
+          )
+          .join("") +
+        '<p class="quiet">Награды приходят автоматически. Все поручения выполняются в победных боях.</p><h2>Указ</h2>' +
+        (c.lv[0] < 2
+          ? "<p>Откроется на 2 уровне цитадели.</p>"
+          : decrees
+              .map(
+                (name, j) =>
+                  '<button data-law="' +
+                  j +
+                  '" aria-pressed="' +
+                  (j === c.law) +
+                  '">' +
+                  name +
+                  " · " +
+                  [
+                    "+" +
+                      Math.floor(c.lv[0] / 3) +
+                      " золота на старте (с 3 ур.)",
+                    "+4 щита",
+                    "первая зарядка −0,3 с",
+                  ][j] +
+                  "</button>",
+              )
+              .join("")) +
+        (c.lv[0] === 10
+          ? "<h2>Летопись эпох · " +
+            c.era +
+            "</h2><p>Завершите все районы, чтобы возвести памятник. Каждая эпоха навсегда добавляет 1 дерево и камень за смену.</p>" +
+            townGoods(monument, c.stock) +
+            '<button id="era" ' +
+            (c.lv.some((n) => n < 10) || !affordable(c, monument)
+              ? "disabled"
+              : "") +
+            ">Открыть эпоху</button>"
+          : "");
+    }
+    if (page === 2)
+      panel.innerHTML =
+        head("Рынок · " + c.lv[4] + " ур.", "Припасы в дорогу") +
+        "<p>Выберите один набор. Оплата один раз при старте нового похода или пути Атласа. Для испытания дня припасы сохранятся.</p>" +
+        cargo
+          .map(
+            ([name, benefit], j) =>
+              '<button class="pack" data-pack="' +
+              j +
+              '" aria-pressed="' +
+              (j === c.pack) +
+              '" ' +
+              (j > c.lv[4] ? "disabled" : "") +
+              "><span>" +
+              name +
+              "<small>" +
+              benefit +
+              "</small></span><div>" +
+              (j > c.lv[4]
+                ? "Рынок " + j + " ур."
+                : townGoods(packPrice(c, j), c.stock)) +
+              "</div></button>",
+          )
+          .join("") +
+        "<h2>Поставки</h2><p>Выберите, что появится на пятом месте в первой лавке. Выбор сохраняется для будущих походов.</p>" +
+        '<div class="trade">' +
+        tradeNames
+          .map(
+            (name, j) =>
+              '<button data-trade="' +
+              j +
+              '" aria-pressed="' +
+              (j === c.trade) +
+              '" ' +
+              (j && c.lv[4] < j + 4 ? "disabled" : "") +
+              ">" +
+              name +
+              (j && c.lv[4] < j + 4 ? " · " + (j + 4) + " ур." : "") +
+              "</button>",
+          )
+          .join("") +
+        "</div>" +
+        '<button data-area="4">Развить рынок ›</button>';
+    if (page === 3)
+      panel.innerHTML =
+        head("Добровольное испытание", "Рубеж " + (c.rank || "· мирный")) +
+        '<div class="ranks"><button data-delta="-1" ' +
+        (!c.rank ? "disabled" : "") +
+        ">−</button><b>" +
+        c.rank +
+        ' / 20</b><button data-delta="1" ' +
+        (c.rank >= Math.min(20, Math.max(...c.records) + 1) ? "disabled" : "") +
+        ">+</button></div><p>Враги получают +" +
+        c.rank * 3.5 +
+        "% здоровья и +" +
+        c.rank * 1.5 +
+        "% атаки. За победы +" +
+        c.rank * 5 +
+        "% дерева и камня.</p><p>Победите короля на выбранном рубеже, чтобы открыть следующий. Настройка действует на новые походы и Атлас до смены рубежа.</p><h2>Рекорды героев</h2>" +
+        heroes
+          .map((h, j) => "<p>" + h.name + " · " + c.records[j] + " / 20</p>")
+          .join("");
+    panel.scrollTop = 0;
+  }
+  $("#rename").onclick = () => {
+    panel.innerHTML =
+      '<label>Название города<input id="cityInput" maxlength="18" /></label><button id="setName">Сохранить</button><button data-page="' +
+      page +
+      '">Отмена</button>';
+    $("#cityInput").value = c.name;
+    $("#cityInput").select();
+    $("#cityInput").onkeydown = (e) => {
+      if (e.key === "Enter") $("#setName").click();
+    };
+  };
+  view.onclick = (e) => {
+    const el = e.target.closest("button");
+    if (!el || !view.isConnected || !view.contains(el) || el.disabled) return;
+    const d = el.dataset;
+    if (el.id === "rename" || el.id === "returnTown") return;
+    const latest = cityRead();
+    if (JSON.stringify(c) !== JSON.stringify(latest)) {
+      c = latest;
+      return paint("Город обновлён в другой вкладке.");
+    }
+    const collected = collectCity(c);
+    let msg = collected ? "Добыто " + townGoods(collected) : "",
+      flash = false;
+    if (d.area != null) {
+      page = 0;
+      selected = +d.area;
+    } else if (d.page != null) page = +d.page;
+    else if (
+      el.id === "raise" &&
+      !blocked(c, selected) &&
+      spend(c, buildCost(c, selected))
+    ) {
+      c.lv[selected]++;
+      flash = true;
+      msg = districts[selected] + " · уровень " + c.lv[selected];
+      fx("win");
+    } else if (d.law != null) {
+      c.law = +d.law;
+      msg = "Указ принят для новых походов";
+    } else if (d.trade != null) {
+      c.trade = +d.trade;
+      msg = "Поставка · " + tradeNames[c.trade];
+    } else if (d.pack != null) {
+      c.pack = +d.pack;
+      msg = c.pack ? "Припасы выбраны" : "Заказ отменён";
+    } else if (d.delta != null) c.rank += +d.delta;
+    else if (
+      el.id === "era" &&
+      c.lv.every((n) => n === 10) &&
+      spend(c, [300, 300, 75, 12])
+    ) {
+      c.era++;
+      msg = "Началась новая эпоха";
+    } else if (el.id === "setName") {
+      const name = $("#cityInput").value.trim();
+      if (!validCity({ ...c, name })) {
+        notice.textContent = "Введите 1–18 букв, цифр, пробелов или дефисов";
+        return;
+      }
+      c.name = name;
+    }
+    if (validCity(c) && cityWrite(c)) {
+      const keepScroll =
+        d.trade != null || d.pack != null || d.law != null || el.id === "era";
+      const offset = panel.scrollTop;
+      paint(msg, flash);
+      if (keepScroll) panel.scrollTop = offset;
+    }
+  };
+  paint(income ? "Добыто " + townGoods(income) : "");
+  const clock = setInterval(() => {
+    if (!view.isConnected || !dialog.open) {
+      clearInterval(clock);
+      return;
+    }
+    if ($("#cityInput") || Date.now() - c.at < shiftMs) return;
+    c = cityRead();
+    const gain = collectCity(c);
+    cityWrite(c);
+    if (gain) paint("Добыто " + townGoods(gain));
+  }, 10000);
+}

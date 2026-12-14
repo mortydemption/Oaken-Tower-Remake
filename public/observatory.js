@@ -273,6 +273,7 @@ function openAtlas() {
         : "<small>Первая звезда откроет эмблему.</small>") +
       kitSwitch(h, kit, book.heroes[h]) +
       kitItems(h, kit) +
+      departure() +
       '<button class="gold" id="sail">' +
       (resume ? "Новый путь" : "В путь") +
       " · " +
@@ -312,6 +313,7 @@ function openAtlas() {
       equipLegacy(game, kit);
       game.shop = roll(game);
       game.sky = [i];
+      cityLaunch(game);
       playMode(game);
     }
     $("#sail").onclick = () => {

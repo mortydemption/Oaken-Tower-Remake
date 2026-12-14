@@ -110,6 +110,7 @@ function goHome() {
   $("#home").hidden = false;
   window.scrollTo(0, 0);
   homeStars();
+  cityHome();
   homeParticles();
 }
 function playMode(game) {
@@ -173,7 +174,8 @@ function initRealm() {
     stopForInfo();
     modal(
       "Путь к короне",
-      routeLaws() +
+      (citySummary(s.charter) ? "<p>" + citySummary(s.charter) + "</p>" : "") +
+        routeLaws() +
         chapters
           .map(
             (name, i) =>

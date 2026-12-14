@@ -1066,6 +1066,7 @@ function step() {
     const road = currentSite(s);
     if (road?.risk)
       s.report.bonus = win ? 96 + 2 * road.site + 1 - road.choice : -1;
+    s.report.city = cityReward(s, win);
     settleRoad(s, win);
     if (["won", "lost"].includes(s.stage)) remember();
     if (s.stage === "won") {
@@ -1124,6 +1125,7 @@ function report() {
     : "";
   return (
     starReport(r) +
+    townReport(r) +
     '<div class="trophy">' +
     art(r.id) +
     '</div><div class="report">' +
@@ -1189,7 +1191,8 @@ function reset(dismiss = false) {
   const chosen = [0, 0, 0];
   modal(
     "Выберите героя",
-    '<div class="classes">' +
+    departure() +
+      '<div class="classes">' +
       heroes
         .map(
           ({ name, skill, kit, role }, i) =>
@@ -1265,10 +1268,14 @@ function reset(dismiss = false) {
         equipLegacy(game, chosen[i]);
         if (chosen[i] || storage("rvHistory", []).length)
           game.shop = roll(game);
+        cityLaunch(game);
         playMode(game);
       }),
   );
 }
+dialog.addEventListener("click", (e) => {
+  if (e.target.closest("[data-town]")) openCity("result");
+});
 function result() {
   let win = s.stage === "reward",
     income =
@@ -1439,6 +1446,7 @@ $("#menu").onclick = () => {
       ...(s.sky
         ? { "Законы звёзд": () => modal("Звёздный атлас", routeLaws()) }
         : {}),
+      "Мой город": () => openCity("menu"),
       "Эффекты и управление": screenOptions,
       ...(fightLog.length ? { "Журнал боя": reviewFight } : {}),
       "Резонанс школ": () => $(".schools").click(),
@@ -1578,10 +1586,16 @@ function codex() {
   list();
 }
 function transfer() {
-  const code = btoa(JSON.stringify({ ...s, starBook: skyBook() }));
+  const code = btoa(
+    JSON.stringify({
+      ...s,
+      starBook: skyBook(),
+      citySave: encodeURIComponent(JSON.stringify(cityRead())),
+    }),
+  );
   modal(
     "Перенос похода",
-    '<p>Скопируйте код на другое устройство. Там откройте это же окно, вставьте код и нажмите «Загрузить». Поход выбранного режима будет заменён. Звёзды, короны и комплекты обоих устройств объединятся здесь.</p><textarea aria-label="Код похода" rows="4"></textarea><p id="notice"></p>',
+    '<p>Скопируйте код на другое устройство. Там откройте это же окно, вставьте код и нажмите «Загрузить». Поход выбранного режима будет заменён. Звёзды, короны и комплекты обоих устройств объединятся здесь. Перенос города можно выбрать отдельно.</p><textarea aria-label="Код похода" rows="4"></textarea><p id="notice"></p>',
   );
   const area = $("textarea");
   area.value = code;
@@ -1602,6 +1616,9 @@ function transfer() {
   $("#load").onclick = () => {
     try {
       const a = JSON.parse(atob(area.value.trim()));
+      const incoming = a.citySave
+        ? JSON.parse(decodeURIComponent(a.citySave))
+        : null;
       const valid = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
       if (
         !validGuild(a) ||
@@ -1609,6 +1626,8 @@ function transfer() {
         !validTalents(a) ||
         !validPlans(a) ||
         !validSky(a) ||
+        !validCharter(a.charter) ||
+        (incoming && !validCity(incoming)) ||
         (a.pin != null && (!valid(a.pin, 0, 79) || !a.shop.includes(a.pin))) ||
         !valid(a.round, 1, 12) ||
         (a.unique != null && !valid(a.unique, 80, 95)) ||
@@ -1647,9 +1666,18 @@ function transfer() {
       dialog.close();
       modal(
         "Загрузить раунд " + a.round + "?",
-        a.sky
+        (a.sky
           ? "<p>Будет заменён поход Атласа. Обычный поход сохранится.</p>"
-          : "<p>Будет заменён обычный поход.</p>",
+          : "<p>Будет заменён обычный поход.</p>") +
+          (incoming
+            ? '<label><input type="checkbox" id="loadCity" ' +
+              (storage("rvCity", null) ? "" : "checked") +
+              "> Заменить местный город на «" +
+              incoming.name +
+              "» (ур. " +
+              incoming.lv[0] +
+              "). Ресурсы и постройки будут перезаписаны.</label>"
+            : ""),
         {
           "!Загрузить": () => {
             clearTimeout(timer);
@@ -1660,6 +1688,7 @@ function transfer() {
             undo = null;
             s = {
               sky: a.sky,
+              charter: a.charter,
               round: a.round,
               plans: a.plans,
               talents: a.talents,
@@ -1687,6 +1716,7 @@ function transfer() {
               speed: a.speed,
               perks: a.perks,
             };
+            if (incoming && $("#loadCity").checked) cityWrite(incoming);
             importStars(a.starBook);
             playMode(s);
           },

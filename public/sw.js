@@ -1,10 +1,14 @@
-const version = "runosvet-v15";
+const version = "runosvet-v16";
 const files = [
   "./",
   "index.html",
   "style.css",
   "wide.css",
   "sky.css",
+  "city.css",
+  "city.js",
+  "city.webp",
+  "ruins.webp",
   "sky.js",
   "observatory.js",
   "core.js",

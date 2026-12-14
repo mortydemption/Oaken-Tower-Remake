@@ -502,6 +502,7 @@ function setup(s) {
     totals: s.slots.map(() => ({ damage: 0, guard: 0, heal: 0, casts: 0 })),
     dot: 0,
   };
+  if (s.charter && !s.daily) cityCombat(s, battle);
   applyHunt(s, battle);
   roadFight(s, battle);
   if (s.sky) skySetup(s, battle);

@@ -28,7 +28,8 @@ const {
   practice,
   earned,
 } = Function(
-  fs.readFileSync("public/core.js", "utf8") +
+  fs.readFileSync("public/city.js", "utf8") +
+    fs.readFileSync("public/core.js", "utf8") +
     fs.readFileSync("public/equipment.js", "utf8") +
     fs.readFileSync("public/paths.js", "utf8") +
     fs.readFileSync("public/mastery.js", "utf8") +
@@ -248,7 +249,8 @@ assert.deepEqual(daily, clone);
   assert.equal(u.hp, 13);
 }
 function simulate(s) {
-  let b = setup(s);
+  // Daily seed keeps shops comparable across ranks. Only actual daily fights exclude city bonuses.
+  let b = setup(s.charter ? { ...s, daily: undefined } : s);
   while (b.hp && b.enemy) tick(s, b);
   assert(b.turn <= 400 && b.hp >= 0 && b.enemy >= 0);
   return b;
@@ -277,6 +279,8 @@ for (let mode of [
     s.talents = Array(3).fill(
       Number(process.env.BRANCH ?? Math.floor(run / 3) % 3),
     );
+    if (process.env.RANK != null)
+      s.charter = [10, 10, 10, 1, 3, +process.env.RANK];
     if (process.env.KIT) equipLegacy(s, +process.env.KIT);
     if (process.env.SKY != null) s.sky = [Number(process.env.SKY)];
     if (run % 2 || s.sky || s.kit) s.shop = roll(s);
