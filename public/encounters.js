@@ -213,6 +213,7 @@ function procReport(report) {
   if (!report.procs) return "";
   const ids = [...new Set(links(s).map((z) => z.k))];
   if (s.unique != null) ids.push(-1);
+  if (s.pendant != null) ids.push(-s.pendant);
   for (const item of s.relics) if (item) ids.push(-item.id);
   for (const key of Object.keys(report.procs))
     if (armour(-key)) ids.push(Number(key));

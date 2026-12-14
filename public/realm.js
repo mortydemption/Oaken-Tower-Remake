@@ -50,6 +50,7 @@ function remember() {
     slots: s.slots.concat(
       s.relics || [],
       s.unique != null ? [{ id: s.unique, l: 1 }] : [],
+      s.pendant != null ? [{ id: s.pendant, l: 1 }] : [],
     ),
   });
   try {
@@ -439,6 +440,7 @@ function replaceOffer(i) {
       dialog.close();
       takeSnapshot();
       s.gold = left;
+      if (s.pin === id) delete s.pin;
       s.shop[i] = null;
       row[j] = { id, l: 1 };
       sel = -1;

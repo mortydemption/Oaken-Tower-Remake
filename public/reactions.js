@@ -1,5 +1,6 @@
 // Local coordinates share the same clock and anchors as rune casts.
 function gearColor(id) {
+  if (id >= 96) return stones[(id - 96) >> 1];
   if (id >= 80)
     return [
       "#ff8345",
@@ -772,6 +773,7 @@ function flushReactions() {
   for (const { slots, relic, key } of batch) {
     for (const i of slots) touched.add($("#slots").children[i]);
     if (relic === s.unique && s.unique != null) touched.add($("#unique"));
+    else if (relic >= 96) touched.add($("#tether"));
     else if (relic >= 64)
       touched.add(
         $("#artifacts").children[s.relics.findIndex((x) => x?.id === relic)],

@@ -217,7 +217,7 @@ const { chromium } = require("playwright"),
     assert.deepEqual(missedGear, []);
     assert.deepEqual(errors, []);
     console.log(
-      "74 recipes, gear triggers, battle snapshot and touch controls OK",
+      "86 recipes, gear triggers, battle snapshot and touch controls OK",
     );
   } finally {
     await browser.close();

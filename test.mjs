@@ -11,6 +11,10 @@ const {
   migrate,
   relicLevel,
   embark,
+  planRoad,
+  takePendant,
+  settleRoad,
+  currentSite,
   planVisit,
   acceptVisit,
   synergies,
@@ -26,7 +30,7 @@ const {
     fs.readFileSync("public/equipment.js", "utf8") +
     fs.readFileSync("public/paths.js", "utf8") +
     fs.readFileSync("public/guild.js", "utf8") +
-    ";return {fresh,setup,tick,roll,items,links,migrate,relicLevel,embark,planVisit,acceptVisit,synergies,service,settleGuild,validGuild,availableHunts,setSeal,practice,earned}",
+    ";return {fresh,setup,tick,roll,items,links,migrate,relicLevel,embark,planRoad,takePendant,settleRoad,currentSite,planVisit,acceptVisit,synergies,service,settleGuild,validGuild,availableHunts,setSeal,practice,earned}",
 )();
 
 function at(ids, time) {
@@ -47,7 +51,7 @@ assert.equal(at([5, 12], 27).event.hit, 16);
 assert.equal(at([12, null, 5], 27).event.hit, 10);
 assert.equal(at([1, 0], 28).event.hit, 21);
 assert.equal(at([13], 31).event.hit, 0);
-assert.equal(at([3, 13], 28).event.hit, 16);
+assert.equal(at([3, 13], 28).event.hit, 18);
 assert.equal(at([9], 150).b.poison, 10);
 assert.equal(at([5, 14], 40).b.ready[0], 48);
 assert.equal(at([14, 5], 40).b.ready[1], 48);
@@ -68,7 +72,7 @@ for (let id = 0; id < 64; id++) {
   assert.equal(b.totals[0].casts, 1);
   assert(Number.isFinite(b.enemy + b.hp + b.shield + b.poison));
 }
-assert.equal(items.length, 96);
+assert.equal(items.length, 112);
 assert.deepEqual(
   links(fresh()).map((x) => x.k),
   [0, 7, 10, 30],
@@ -116,7 +120,7 @@ assert.equal(at([5, 4, 21], 1).b.shield, 3);
 assert.equal(at([0, 1, 3], 30).event.burn, 9);
 assert.equal(at([9, 24, 25], 157).b.poison, 12);
 assert.equal(at([28, 29, 31], 25).event.hit, 20);
-assert.equal(synergies.length, 74);
+assert.equal(synergies.length, 86);
 const piece = (id) => ({ id, l: 1 });
 for (let k = 0; k < synergies.length; k++) {
   const [title, test, partners, , rule, relic, element] = synergies[k];
@@ -307,7 +311,21 @@ for (let mode of [
         availableHunts(s).length
       )
         s.hunt = availableHunts(s)[run % 2];
+      if (
+        !process.argv.includes("--no-road") &&
+        currentSite(s)?.choice === null
+      ) {
+        takePendant(s, run % 2, process.argv.includes("--risk"));
+        s.anchor = s.slots.reduce(
+          (best, x, i) =>
+            x && (!s.slots[best] || items[x.id][3] < items[s.slots[best].id][3])
+              ? i
+              : best,
+          0,
+        );
+      }
       let b = simulate(s);
+      settleRoad(s, !!b.hp);
       if (s.hunt != null) {
         if (b.hp) s.gold += 2;
         settleGuild(s, !!b.hp);
@@ -330,6 +348,7 @@ for (let mode of [
       s.shop = roll(s);
       if (b.hp) {
         planVisit(s);
+        planRoad(s);
         if (s.guest != null) {
           const choice =
             s.unique == null || rand() < 0.28 ? Number(rand() > 0.5) : 2;

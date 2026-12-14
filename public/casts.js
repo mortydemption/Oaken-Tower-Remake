@@ -6,7 +6,7 @@ const selfCasts = new Set([
   11,
   21,
   25,
-  ...Array.from({ length: 48 }, (_, j) => 48 + j).filter(
+  ...Array.from({ length: 64 }, (_, j) => 48 + j).filter(
     (id) => ![57, 66, 71, 72, 78, 81, 84, 88, 92].includes(id),
   ),
 ]);
@@ -819,6 +819,11 @@ function drawCast(c, e, t, w, h, start, end) {
       tint,
       white,
     });
+    c.restore();
+    return;
+  }
+  if (id >= 96) {
+    sealFX(c, id, t, p, q, ring, star, gem, tint);
     c.restore();
     return;
   }

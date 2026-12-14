@@ -108,7 +108,7 @@ const { chromium } = require(process.cwd() + "/node_modules/playwright"),
     assert.equal(await p.locator(".record").count(), 1);
     await p.click("#close");
     await p.click("#archive");
-    assert.equal(await p.locator("#book details").count(), 96);
+    assert.equal(await p.locator("#book details").count(), 112);
     assert.deepEqual(errors, []);
     console.log(
       "Daily, independent saves, drag/drop, exchange, audio, combat and menus OK",

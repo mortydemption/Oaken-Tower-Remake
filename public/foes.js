@@ -479,6 +479,9 @@ function scout(round = s.round) {
       " с</h3><p>" +
       traits[k] +
       ".</p>" +
+      (currentSite(game)?.risk
+        ? "<p>Испытание · " + sites[currentSite(game).site][2] + "</p>"
+        : "") +
       (game.hunt != null
         ? "<p>" + hunts[game.hunt][0] + " · " + hunts[game.hunt][1] + "</p>"
         : "") +

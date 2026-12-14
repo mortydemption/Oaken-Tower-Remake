@@ -44,7 +44,7 @@ const assert = require("node:assert/strict");
     await p.tap("#f5");
     assert.equal(await p.locator("#book details").count(), 16);
     await p.tap("#f6");
-    assert.equal(await p.locator("#book .recipe").count(), 74);
+    assert.equal(await p.locator("#book .recipe").count(), 86);
     await p.tap("#close");
     await p.emulateMedia({ reducedMotion: "reduce" });
     await p.evaluate(() => {

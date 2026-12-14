@@ -5,11 +5,11 @@ const items = [
   ["Рубин", (l) => `${9 * l} урона. По горящей цели — ${21 * l}.`, 4, 28],
   [
     "Перо феникса",
-    (l) => `${9 * l} урона. Лечит на ${3 * l} за каждую руну огня.`,
+    (l) => `${9 * l} урона. Лечит на ${4 * l} за каждую руну огня.`,
     5,
     38,
   ],
-  ["Зенит", (l) => `${16 * l} урона. Поджигает на 5 с.`, 5, 42],
+  ["Зенит", (l) => `${18 * l} урона. Поджигает на 5 с.`, 5, 42],
   ["Льдинка", (l) => `${7 * l} урона. Если есть щит — ${11 * l}.`, 3, 25],
   [
     "Эгида",
@@ -19,7 +19,7 @@ const items = [
   ],
   [
     "Иней",
-    (l) => `Даёт ${3 * l} щита. Бьёт на ${2 * l} за ед. щита, до ${20 * l}.`,
+    (l) => `Даёт ${3 * l} щита. Бьёт на ${2 * l} за ед. щита, до ${18 * l}.`,
     6,
     44,
   ],
@@ -90,13 +90,13 @@ const items = [
   ],
   [
     "Роза зимы",
-    (l) => l * 12 + " урона. Если есть щит, лечит на " + l * 5 + ".",
+    (l) => l * 12 + " урона. Если есть щит, лечит на " + l * 4 + ".",
     4,
     32,
   ],
   [
     "Перезвон",
-    (l) => l * 3 + " щита. Ускоряет ледяные руны на 0,6 с, кроме себя.",
+    (l) => l * 3 + " щита. Ускоряет ледяные руны на 0,4 с, кроме себя.",
     4,
     28,
   ],
@@ -273,7 +273,7 @@ function enemyIntent(s, b) {
     name,
     special,
     counter,
-    damage: Math.round(b.atk * factor),
+    damage: Math.round(b.atk * factor) + ((!b.hits && b.firstBlow) || 0),
     target: b.mark,
   };
 }
@@ -416,7 +416,7 @@ function roll(s) {
 }
 const limit = 400;
 const blessings = [
-  "Горение наносит 9 урона в секунду. Прямой урон рун огня выше на 20%.",
+  "Любая руна огня поджигает на 1,6 с и даёт 4 щита. Горение наносит 9 урона в секунду. Прямой урон рун огня выше на 20%.",
   "В начале боя добавляет 3 щита.",
   "Предел яда повышается с 10 до 12.",
   "Прямой урон рун эфира повышен на 25%.",
@@ -438,6 +438,7 @@ function setup(s) {
     22 * s.perks.includes(3);
   const max = Math.round(
     (99 + 42 * (r - 1) + 7.65 * r * r) *
+      (r >= 5 ? 1.04 : 1) *
       [1, 1, 1.1, 1.52, 1.12, 1.16, 1.14, 1.25, 1.13, 1.09, 1, 1.16][r - 1],
   );
   const delay = k === 4 ? 24 : 32;
@@ -500,6 +501,7 @@ function setup(s) {
     dot: 0,
   };
   applyHunt(s, battle);
+  roadFight(s, battle);
   return battle;
 }
 function tick(s, b) {
@@ -531,12 +533,15 @@ function tick(s, b) {
       fired.push({ i, id, m });
     }
   const count = (n) => slots.filter((x) => x && school(x.id) === n).length;
+  if (b.harmony[0] && fired.some((e) => school(e.id) === 0))
+    b.fire = Math.max(b.fire, 16);
   if (fired.some((e) => e.id === 17)) b.fire = Math.max(20, b.fire);
   if (fired.some((e) => e.id === 0)) b.fire = Math.max(30, b.fire);
   if (fired.some((e) => e.id === 3)) b.fire = Math.max(50, b.fire);
   for (const event of fired) {
     event.gear = equipCast(s, b, event);
     markCast(s, b, event);
+    if (s.pendant != null && event.i === s.anchor) pendantCast(s, b, event);
     slow += event.gear.slow;
   }
   for (const { i, id, m, gear } of fired) {
@@ -545,7 +550,7 @@ function tick(s, b) {
       g = 0;
     switch (id) {
       case 2:
-        h = power(3 * count(0));
+        h = power(4 * count(0));
         break;
 
       case 5:
@@ -584,7 +589,7 @@ function tick(s, b) {
             b.ready[j] = Math.max(
               t + 1,
               b.lastCast[j] + Math.ceil(items[x.id][3] / 2),
-              b.ready[j] - (id === 21 ? 6 : power(4)),
+              b.ready[j] - (id === 21 ? 4 : power(4)),
             );
         });
         break;
@@ -610,6 +615,7 @@ function tick(s, b) {
     }
     h += gear.h;
     g += gear.g;
+    if (b.harmony[0] && school(id) === 0) g += 4;
     heal += h;
     guard += g;
     totals[i].guard += g;
@@ -626,7 +632,7 @@ function tick(s, b) {
     const h = Math.round(
       m *
         (id === 20 && b.shield + guard
-          ? 5
+          ? 4
           : id === 27 && b.poison >= 5
             ? 7
             : 0),
@@ -704,13 +710,13 @@ function tick(s, b) {
         n = 9;
         break;
       case 3:
-        n = 16;
+        n = 18;
         break;
       case 4:
         n = b.shield ? 11 : 7;
         break;
       case 6:
-        n = 2 * Math.min(10, b.shield);
+        n = 2 * Math.min(9, b.shield);
         break;
       case 7:
         n = 10;

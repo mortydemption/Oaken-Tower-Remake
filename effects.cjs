@@ -16,7 +16,7 @@ const { chromium } = require("playwright"),
     p.setDefaultTimeout(5500);
     await p.goto(process.env.GAME_URL || "http://localhost:4173");
     await p.tap("#archive");
-    assert.equal(await p.locator("[data-preview]").count(), 96);
+    assert.equal(await p.locator("[data-preview]").count(), 112);
     const samples = await p.evaluate(() => {
       const cv = document.createElement("canvas");
       cv.width = 320;
@@ -24,7 +24,7 @@ const { chromium } = require("playwright"),
       const c = cv.getContext("2d");
       c.globalCompositeOperation = "lighter";
       const signatures = new Set();
-      for (let id = 0; id < 96; id++) {
+      for (let id = 0; id < 112; id++) {
         for (const element of id < 32 || id >= 48
           ? [school(id)]
           : [-1, 0, 1, 2, 3]) {
@@ -52,7 +52,7 @@ const { chromium } = require("playwright"),
       }
       return signatures.size;
     });
-    assert.equal(samples, 160);
+    assert.equal(samples, 176);
     await p.locator("#book summary").nth(41).tap();
     await p.tap('[data-preview="41"]');
     await p.tap('[data-element="3"]');
@@ -129,7 +129,7 @@ const { chromium } = require("playwright"),
     await p.tap("#close");
     assert.deepEqual(errors, []);
     console.log(
-      "96 animations, previews, mobile navigation, combat, reduced motion OK",
+      "112 animations, previews, mobile navigation, combat, reduced motion OK",
     );
   } finally {
     await browser.close();

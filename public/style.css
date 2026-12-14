@@ -3986,3 +3986,196 @@ dialog:has(.opponentGuide) > .line:first-child {
   color: #ffdb92;
   border-color: #e3b861;
 }
+
+.item.gemSeal {
+  display: inline-block;
+  position: relative;
+  flex: none;
+  aspect-ratio: 1;
+  width: 52px;
+  height: 52px;
+  margin: 0;
+  background:
+    radial-gradient(circle at 35% 25%, #fffc, transparent 11%),
+    radial-gradient(
+      circle at center,
+      color-mix(in srgb, var(--stone) 36%, #0a1414),
+      #0a1417 55%,
+      #c9a250 58%,
+      #2f2014 64%,
+      #d5b576 69%,
+      #382c21 73%
+    );
+  color: var(--stone);
+  border-radius: 50%;
+  border: 1px solid #b99964;
+  box-shadow:
+    0 2px 5px #0008,
+    inset 0 0 5px #241803;
+}
+.gemSeal svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 1px 1px #000);
+}
+#tether {
+  position: absolute;
+  bottom: 5px;
+  left: 4px;
+  pointer-events: none;
+  z-index: 2;
+  line-height: 0;
+}
+#tether .item.gemSeal {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  max-height: none;
+}
+#crossroad,
+.pendantRow,
+.wager {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  font: 15px/1.35 r;
+  padding: 10px 12px;
+  white-space: normal;
+}
+#crossroad {
+  padding: 9px 5%;
+  border-radius: 0;
+  background: linear-gradient(125deg, #173331, #162029);
+  color: #ffdf9d;
+  border: 0;
+  border-bottom: 1px solid #87724c;
+}
+#crossroad .item {
+  width: 38px;
+  height: 38px;
+}
+#crossroad small,
+.pendantRow small,
+.wager small {
+  display: block;
+  color: #c4dad8;
+  font: 14px/1.3 Arial;
+  margin-top: 4px;
+}
+#crossroad b,
+.pendantRow b {
+  margin-left: auto;
+  color: #f9dd9e;
+}
+.siteBanner {
+  padding: 14px;
+  background-position: center;
+  background-size: cover;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 500px #07141bac;
+}
+.siteBanner small {
+  font: 14px r;
+  color: #ffdfa5;
+}
+.siteBanner p {
+  margin-bottom: 0;
+}
+.wager {
+  border: 1px solid #81583d;
+  border-radius: 7px;
+  background: #392b25;
+  cursor: pointer;
+  color: #ffd59c;
+}
+.wager input {
+  min-width: 21px;
+  width: 21px;
+  height: 21px;
+  margin: 0;
+  accent-color: #cca96a;
+}
+.wager:has(:checked) {
+  border-color: #ffd388;
+  background: #53322c;
+}
+.roadHistory,
+.roadHeading {
+  margin-top: 18px;
+}
+.roadHistory summary {
+  cursor: pointer;
+  padding: 10px 0;
+  color: #efd5ab;
+}
+#anchorTip {
+  font-size: 14px;
+  color: #ffdfa0;
+}
+@media (max-width: 500px) {
+  #guild:has(#road) {
+    gap: 4px;
+  }
+  #guild:has(#road) button {
+    font-size: 12px;
+    padding: 4px 1px;
+  }
+  #tether .item.gemSeal {
+    width: 16px;
+    height: 16px;
+    box-shadow: none;
+  }
+  #tether {
+    bottom: 17px;
+    left: 1px;
+  }
+  .pendantRow {
+    padding: 9px;
+    font-size: 14px;
+  }
+  .pendantRow .gemSeal {
+    width: 42px;
+    height: 42px;
+  }
+}
+.shoppingGrid button:not(:disabled) {
+  font: 18px r;
+  color: #a8ebc8;
+  border-color: #517965;
+}
+.shoppingGrid button:disabled {
+  opacity: 0.5;
+}
+.shoppingGrid button.involved {
+  opacity: 1;
+  border-color: #8fe7b5;
+  box-shadow: 0 0 7px #62ffc277;
+}
+#purchaseResult {
+  margin: 12px 0;
+}
+#purchaseResult p {
+  margin: 6px 0;
+}
+#siteService:disabled {
+  opacity: 0.5;
+}
+dialog:has(.roadHistory) > .line:first-child {
+  position: sticky;
+  top: -26px;
+  background: #20323b;
+  margin: -6px 0 8px;
+  padding: 8px 0;
+  z-index: 2;
+}
+@media (max-width: 680px) {
+  dialog:has(.roadHistory) > .line:first-child {
+    top: -18px;
+  }
+  #guild:has(#road) button {
+    white-space: normal;
+    min-width: 0;
+  }
+}

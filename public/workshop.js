@@ -274,10 +274,10 @@ function rerollShop(game) {
   game.shopSeed = clone.seed;
   return next;
 }
-function projectedLinks(id) {
+function projectedLinks(id, position) {
   const key = id >= 64 ? "relics" : "slots",
     row = s[key];
-  const i = row.indexOf(null);
+  const i = position ?? row.indexOf(null);
   if (i < 0 || row.some((x) => x?.id === id)) return [];
   const copy = { ...s, [key]: row.slice() };
   copy[key][i] = { id, l: 1 };
@@ -293,4 +293,81 @@ function shopBadge(id, owned) {
       : "";
   const count = projectedLinks(id).length;
   return count ? '<span class="linkFlag">+' + count + " связ.</span>" : "";
+}
+
+function keepPinned(game, offers) {
+  const pinned = game.pin,
+    slot = game.shop.indexOf(pinned);
+  if (pinned == null || slot < 0) return offers;
+  const j = offers.indexOf(pinned);
+  if (j !== -1) offers[j] = offers[slot];
+  offers[slot] = pinned;
+  return offers;
+}
+
+// Try each open slot against a copy. The purchase remains a single undo step.
+function purchasePlan(index) {
+  const id = s.shop[index],
+    price = items[id][2];
+  const plans = s.slots.map((x, j) => (x ? null : projectedLinks(id, j)));
+  modal(
+    "Место для покупки",
+    '<div class="info">' +
+      art(id) +
+      "<div><strong>" +
+      items[id][0] +
+      "</strong><small>Золото после покупки · " +
+      (s.gold - price) +
+      '</small></div></div><p>Выберите свободную ячейку. Число показывает, сколько связок откроется.</p><div class="draft shoppingGrid">' +
+      s.slots
+        .map(
+          (x, j) =>
+            '<button data-place="' +
+            j +
+            '" ' +
+            (x ? "disabled" : "") +
+            ' aria-label="Ячейка ' +
+            (j + 1) +
+            '">' +
+            (x ? art(x.id) : plans[j].length ? "+" + plans[j].length : "–") +
+            "</button>",
+        )
+        .join("") +
+      '</div><div id="purchaseResult"></div><button class="gold" id="placeBuy">Купить за ' +
+      price +
+      " зол.</button>",
+  );
+  let target;
+  const buttons = dialog.querySelectorAll("[data-place]");
+  function select(j) {
+    target = j;
+    const results = plans[j];
+    buttons.forEach((el, k) => {
+      el.setAttribute("aria-pressed", k === j);
+      el.classList.toggle(
+        "involved",
+        results.some((link) => link.i === k || link.others.includes(k)),
+      );
+    });
+    $("#purchaseResult").innerHTML =
+      "<p>Ячейка №" +
+      (j + 1) +
+      (s.pendant != null && s.anchor === j ? " · " + items[s.pendant][0] : "") +
+      "</p>" +
+      (results
+        .map((link) => '<div class="plus">+ ' + link.title + "</div>")
+        .join("") || "<small>Новых связок нет</small>");
+  }
+  buttons.forEach((el, j) => (el.onclick = () => select(j)));
+  select(
+    plans.reduce(
+      (best, plan, j) =>
+        plan && (!plans[best] || plan.length > plans[best].length) ? j : best,
+      -1,
+    ),
+  );
+  $("#placeBuy").onclick = () => {
+    dialog.close();
+    buy(index, target);
+  };
 }

@@ -244,7 +244,7 @@ items.push(
     0,
   ],
 );
-const guardRate = (gear) => Math.min(1, 2.52 / Math.max(1, gear));
+const guardRate = (gear) => Math.min(1, 2.68 / Math.max(1, gear));
 const ranged = (id) => [35, 39, 43].includes(id);
 const weapon = (id) => id >= 32 && id < 48;
 const armour = (id) => id >= 48 && id < 64;
