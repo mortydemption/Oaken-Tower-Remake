@@ -21,10 +21,10 @@ assert.equal(at([0], 23).event.hit, 7);
 assert.equal(at([null, null, null, 0], 23).event.hit, 7);
 assert.equal(at([4, 5], 150).event.fired.length, 2);
 assert.equal(at([5, 12], 27).event.hit, 16);
-assert.equal(at([12, null, 5], 27).event.hit, 9);
+assert.equal(at([12, null, 5], 27).event.hit, 10);
 assert.equal(at([1, 0], 28).event.hit, 18);
 assert.equal(at([13], 31).event.hit, 0);
-assert.equal(at([3, 13], 31).event.hit, 15);
+assert.equal(at([3, 13], 28).event.hit, 16);
 assert.equal(at([9], 150).b.poison, 10);
 assert.equal(at([5, 14], 40).b.ready[0], 48);
 assert.equal(at([14, 5], 40).b.ready[1], 48);
@@ -32,6 +32,35 @@ assert.equal(at([7], 46).b.next, 24);
 for (let id = 0; id < items.length; id++)
   for (let level = 1; level <= 3; level++)
     assert.doesNotMatch(items[id][1](level), /undefined|NaN/);
+
+assert.equal(at([17, 24], 22).b.poison, 2);
+assert.equal(at([28], 25).event.hit, 16);
+assert.equal(at([null, 28], 25).event.hit, 10);
+assert.equal(at([0, 30, 9], 33).event.hit, 26);
+assert.equal(at([31], 72).event.hit, 36);
+assert.equal(at([5, 21], 28).b.ready[0], 29);
+assert.equal(at([21, 5], 28).b.ready[1], 29);
+for (let id = 0; id < items.length; id++) {
+  const { b } = at([id], items[id][3]);
+  assert.equal(b.totals[0].casts, 1);
+  assert(Number.isFinite(b.enemy + b.hp + b.shield + b.poison));
+}
+const daily = { ...fresh(), daily: "test", seed: 1 };
+const clone = structuredClone(daily);
+// Haste must never produce a self-sustaining loop between the book and Echo.
+{
+  const game = fresh();
+  game.slots = [{ id: 14, l: 3 }, { id: 13, l: 3 }, null, null, null, null];
+  const battle = setup(game);
+  battle.enemy = battle.hp = 100000;
+  for (let i = 0; i < 200; i++) tick(game, battle);
+  assert(battle.totals[0].casts <= 10 && battle.totals[1].casts <= 14);
+}
+for (let i = 0; i < 20; i++) assert.deepEqual(roll(daily), roll(clone));
+assert.equal(at([5, 4, 21], 1).b.shield, 3);
+assert.equal(at([0, 1, 3], 30).event.burn, 4);
+assert.equal(at([9, 24, 25], 157).b.poison, 12);
+assert.equal(at([28, 29, 31], 25).event.hit, 20);
 function simulate(s) {
   let b = setup(s);
   while (b.hp && b.enemy) tick(s, b);
@@ -40,8 +69,15 @@ function simulate(s) {
 }
 for (let mode of ["random", "upgrade", "poison", "fire", "ice", "ether"]) {
   let results = Array(13).fill(0);
+  let seed = 28789;
+  const rand = () =>
+    (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   for (let run = 0; run < 1000; run++) {
-    let s = fresh();
+    let s = {
+      ...fresh(),
+      daily: "test",
+      seed: Math.imul(run + 42, 2654435761) >>> 0,
+    };
     while (s.lives && s.round <= 12) {
       for (let j = 0; j < 8; j++) {
         let options = s.shop.filter(
@@ -51,11 +87,11 @@ for (let mode of ["random", "upgrade", "poison", "fire", "ice", "ether"]) {
             (s.slots.some((x) => x && x.id === n && x.l < 3) ||
               (s.slots.includes(null) && !s.slots.some((x) => x?.id === n))),
         );
-        if (mode === "random") options.sort(() => Math.random() - 0.5);
+        if (mode === "random") options.sort(() => rand() - 0.5);
         else options.sort((a, b) => score(b) - score(a));
         function score(n) {
           return (
-            (["fire", "ice", "poison", "ether"].indexOf(mode) === n >> 2
+            (["fire", "ice", "poison", "ether"].indexOf(mode) === ((n >> 2) & 3)
               ? 10
               : 0) + Number(s.slots.some((x) => x?.id === n))
           );
@@ -75,15 +111,15 @@ for (let mode of ["random", "upgrade", "poison", "fire", "ice", "ether"]) {
       }
       let b = simulate(s);
       if (b.hp) {
+        s.gold += 6 + 3 * s.perks.includes(2);
         if (s.round % 3 === 0) {
           const opts = [0, 1, 2, 3, 4, 5]
             .filter((i) => !s.perks.includes(i))
-            .sort(() => Math.random() - 0.5)
+            .sort(() => rand() - 0.5)
             .slice(0, 3);
           s.perks.push([1, 3, 0, 4, 5, 2].find((i) => opts.includes(i)));
         }
         s.round++;
-        s.gold += 6 + 3 * s.perks.includes(2);
       } else {
         s.lives--;
         s.gold += 4 + 3 * s.perks.includes(2);
@@ -105,6 +141,7 @@ try {
     let errors = [];
     page.on("pageerror", (e) => errors.push(e));
     await page.goto(process.env.GAME_URL || "http://localhost:4173");
+    await page.tap("#enter");
     await page.locator(".filled").first().hover();
     assert(await page.locator("#tip").isVisible());
     assert.match(await page.innerText("#tip"), /Горение/);

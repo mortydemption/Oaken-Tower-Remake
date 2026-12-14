@@ -1,13 +1,19 @@
-const version = "runosvet-v2";
+const version = "runosvet-v3";
 const files = [
   "./",
   "index.html",
   "style.css",
   "core.js",
   "ui.js",
-  "bg.png",
-  "actors.png",
-  "items.png",
+  "bg.webp",
+  "cover.webp",
+  "ember.webp",
+  "frost.webp",
+  "beasts.webp",
+  "relics.webp",
+  "realm.js",
+  "actors.webp",
+  "items.webp",
   "icon.svg",
   "app.webmanifest",
   ...["spectral", "manrope"].flatMap((name) =>

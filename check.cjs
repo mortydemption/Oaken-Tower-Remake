@@ -9,6 +9,9 @@ const { chromium } = require("playwright");
       p.on("pageerror", console.log);
       await p.goto("http://localhost:4173");
       await p.evaluate(() => document.fonts.ready);
+      await p.screenshot({ path: "/tmp/title" + width + ".jpg" });
+      await p.click("#enter");
+      await p.mouse.move(0, 0);
       console.log(
         width,
         await p.evaluate(() => [
