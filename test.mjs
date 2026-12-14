@@ -29,6 +29,7 @@ const {
   earned,
 } = Function(
   fs.readFileSync("public/trails.js", "utf8") +
+    fs.readFileSync("public/marches.js", "utf8") +
     fs.readFileSync("public/city.js", "utf8") +
     fs.readFileSync("public/core.js", "utf8") +
     fs.readFileSync("public/equipment.js", "utf8") +
@@ -282,6 +283,11 @@ for (let mode of [
     );
     if (process.env.RANK != null)
       s.charter = [10, 10, 10, 1, 3, +process.env.RANK];
+    if (process.env.BANNER != null) {
+      const banner = Number(process.env.BANNER);
+      s.charter = [...(s.charter ?? [1, 0, 0, 0, 0, 0]), 0, banner];
+      if (banner === 2) s.gold += 4;
+    }
     if (process.env.KIT) equipLegacy(s, +process.env.KIT);
     if (process.env.SKY != null) s.sky = [Number(process.env.SKY)];
     if (run % 2 || s.sky || s.kit) s.shop = roll(s);

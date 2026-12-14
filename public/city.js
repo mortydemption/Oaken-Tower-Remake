@@ -32,6 +32,7 @@ function cityStart(now = Date.now()) {
     records: [0, 0, 0],
     era: 0,
     trail: trailState(),
+    lands: newLands(),
   };
 }
 function validCity(c) {
@@ -55,6 +56,7 @@ function validCity(c) {
     row(c.records, 3, 20) &&
     int(c.rank, Math.min(20, Math.max(...c.records) + 1)) &&
     (c.trail === undefined || validTrail(c.trail)) &&
+    (c.lands === undefined || validLands(c.lands)) &&
     int(c.era)
   );
 }
@@ -62,10 +64,10 @@ function validCharter(v) {
   return (
     v == null ||
     (Array.isArray(v) &&
-      [6, 7].includes(v.length) &&
+      [6, 7, 8].includes(v.length) &&
       v.every(
         (x, i) =>
-          Number.isInteger(x) && x >= 0 && x <= [10, 10, 10, 2, 4, 20, 9][i],
+          Number.isInteger(x) && x >= 0 && x <= [10, 10, 10, 2, 4, 20, 9, 3][i],
       ))
   );
 }
@@ -73,6 +75,7 @@ function cityRead() {
   const c = storage("rvCity", null);
   if (!validCity(c)) return cityStart();
   c.trail ??= trailState();
+  c.lands ??= newLands();
   return c;
 }
 function cityWrite(c) {
@@ -99,7 +102,10 @@ function spend(c, cost) {
   return true;
 }
 function production(c) {
-  return [c.lv[1] + c.era, c.lv[2] + c.era, Math.floor(c.lv[5] / 3), 0];
+  const extra = landYield(c.lands);
+  return [c.lv[1] + c.era, c.lv[2] + c.era, Math.floor(c.lv[5] / 3), 0].map(
+    (n, i) => n + extra[i],
+  );
 }
 function collectCity(c, now = Date.now()) {
   const elapsed = Math.floor((now - c.at) / shiftMs);
@@ -168,7 +174,17 @@ function cityLaunch(g) {
   if (c.pack && !take) toast("Припасов не хватило. Поход начат без них.");
   if (take) c.pack = 0;
   if (!cityWrite(c)) return;
-  g.charter = [c.lv[0], c.lv[3], c.lv[5], c.law, take, c.rank, c.trail.charm];
+  g.charter = [
+    c.lv[0],
+    c.lv[3],
+    c.lv[5],
+    c.law,
+    take,
+    c.rank,
+    c.trail.charm,
+    c.lands.banner,
+  ];
+  if (c.lands.banner === 2) g.gold += 4;
   g.gold += (take === 1 ? 3 : 0) + (c.law === 0 ? Math.floor(c.lv[0] / 3) : 0);
   if (take === 2) g.spins = 2;
   tradeOffer(g, c.trade);
@@ -198,6 +214,7 @@ function cityCombat(g, b) {
     )
       b.charm = g.charter[6];
   }
+  if (g.charter[7]) applyStandard(g.charter[7], b);
   if (rank) {
     b.enemy = b.max = Math.ceil(b.max * (1 + 0.035 * rank));
     b.atk = Math.ceil(b.atk * (1 + 0.015 * rank));
@@ -286,9 +303,10 @@ function cityReward(g, win) {
     loot[3] += rank;
     loot[2] += 10;
   }
+  const land = win ? conquerLand(c, g, loot) : null;
   deposit(c, loot);
 
-  return cityWrite(c) ? { loot, jobs, record, offline, arrival } : null;
+  return cityWrite(c) ? { loot, jobs, record, offline, arrival, land } : null;
 }
 
 const townSigils = [
@@ -324,6 +342,7 @@ function citySummary(v) {
   if (!v) return "";
   const [keep, f, t, law, p, r] = v;
   return [
+    v[7] && standards[v[7] - 1][0],
     v[6] && trailFinds[v[6] - 1][0],
     r && "Рубеж " + r,
     p && cargo[p][0],
@@ -346,6 +365,7 @@ function departure() {
       c.pack,
       c.rank,
       c.trail.charm,
+      c.lands.banner,
     ]),
     c.trade && tradeNames[c.trade],
   ]
@@ -364,6 +384,14 @@ function townReport(r) {
     townGoods(loot) +
     (ready ? " <small>↑ " + districts[next] + "</small>" : " ›") +
     "</button>" +
+    landReport(r.city.land) +
+    (!s.daily && c.lands.pin >= 0 && c.lands.pin !== r.city.land?.id
+      ? '<small class="goalMiss">Цель · ' +
+        landSites[c.lands.pin][0] +
+        ". " +
+        landGoal(c, c.lands.pin) +
+        "</small>"
+      : "") +
     (r.city.arrival
       ? "<small>Экспедиция · " +
         guides[r.city.arrival.id % 3][0] +
@@ -436,10 +464,12 @@ function recommendation(c) {
     )[0] ?? 0
   );
 }
-function openCity(origin) {
+function openCity(origin, land = null) {
   let c = cityRead(),
     selected = recommendation(c),
-    page = 0;
+    page = land == null ? 0 : 5,
+    flags = false,
+    focus = land ?? realmFocus(c);
   const income = collectCity(c);
   finishTrail(c);
   let choice = c.trail.trip?.id ?? c.trail.last?.id ?? 0,
@@ -513,6 +543,10 @@ function openCity(origin) {
       .join("") +
     '<div id="townHint"></div>';
   const present = townMotion(map);
+  map.insertAdjacentHTML(
+    "beforeend",
+    '<div id="landBoard" hidden></div><button id="worldKey" data-page="5"></button>',
+  );
   view.querySelector("nav").innerHTML = ["Районы", "Совет", "Припасы", "Рубеж"]
     .map((t, i) => '<button data-page="' + i + '">' + t + "</button>")
     .join("");
@@ -528,7 +562,7 @@ function openCity(origin) {
       "</small>";
     $("#stocks").innerHTML = townGoods(c.stock, null, true);
     const rec = recommendation(c);
-    for (const el of map.querySelectorAll("button")) {
+    for (const el of map.querySelectorAll("[data-area]")) {
       const i = +el.dataset.area;
       el.innerHTML = districts[i] + "<b>" + (c.lv[i] || "+") + "</b>";
       el.classList.toggle("built", !!c.lv[i]);
@@ -726,6 +760,8 @@ function openCity(origin) {
           .join("");
     const id = c.trail.trip?.id ?? choice;
     present(c, page === 4, id, selected, flash);
+    drawLands(map, c, page === 5, focus);
+    if (page === 5) panel.innerHTML = landPanel(c, focus, flags);
     if (page === 4) panel.innerHTML = trailPanel(c, id, book, circuit);
     const planning = page === 4 && !book && !c.trail.trip;
     $("#returnTown").hidden = planning;
@@ -734,7 +770,7 @@ function openCity(origin) {
       (circuit ? "Три пути · " : "Отправить · ") +
       (circuit ? (id % 3 === 0 ? 60 : 90) : trailLength(id) * 5) +
       " мин";
-    view.querySelector("nav").hidden = page === 4;
+    view.querySelector("nav").hidden = page >= 4;
     panel.scrollTop = 0;
   }
   $("#rename").onclick = () => {
@@ -765,7 +801,33 @@ function openCity(origin) {
       flash = false;
     if (finishTrail(c))
       msg = c.trail.trip ? "Этап пройден" : "Отряд вернулся с добычей";
-    if (d.guide != null) choice = 3 * Math.floor(choice / 3) + Number(d.guide);
+    if (d.land != null) {
+      focus = +d.land;
+      flags = false;
+    } else if (d.flags != null) flags = !!Number(d.flags);
+    else if (d.scoutZone != null) {
+      const z = +d.scoutZone;
+      choice =
+        z * 3 +
+        Math.max(
+          0,
+          c.trail.visits.slice(z * 3, z * 3 + 3).findIndex((v) => !v),
+        );
+      page = 4;
+      book = false;
+      if (c.trail.trip) msg = "Дождитесь возвращения отряда";
+    } else if (d.banner != null && regionHeld(c.lands, +d.banner - 1)) {
+      c.lands.banner = c.lands.banner === +d.banner ? 0 : +d.banner;
+      msg = c.lands.banner ? "Знамя выбрано для новых походов" : "Знамя снято";
+    } else if (
+      el.id === "pinLand" &&
+      !landLock(c, focus) &&
+      c.lands.marks[focus] < 8
+    ) {
+      c.lands.pin = c.lands.pin === focus ? -1 : focus;
+      msg = c.lands.pin < 0 ? "Цель снята" : "Цель · " + landSites[focus][0];
+    } else if (d.guide != null)
+      choice = 3 * Math.floor(choice / 3) + Number(d.guide);
     else if (d.place != null) choice = 3 * Number(d.place) + (choice % 3);
     else if (el.id === "circuit") circuit = !circuit;
     else if (d.book != null) book = !!Number(d.book);
@@ -825,6 +887,7 @@ function openCity(origin) {
       const keepScroll =
         el.id === "circuit" ||
         d.place != null ||
+        d.banner != null ||
         d.charm != null ||
         d.trade != null ||
         d.pack != null ||

@@ -174,7 +174,21 @@ function initRealm() {
     stopForInfo();
     modal(
       "Путь к короне",
-      (citySummary(s.charter) ? "<p>" + citySummary(s.charter) + "</p>" : "") +
+      (s.daily
+        ? ""
+        : '<button id="trackRealm">⚑ ' +
+          (() => {
+            const c = cityRead();
+            return realmComplete(c.lands)
+              ? "Оборона · " + landSites[defenseSite(c.lands)][0]
+              : c.lands.pin < 0
+                ? "Карта владений · " + landTitle(c.lands)
+                : landSites[c.lands.pin][0] + " · " + landGoal(c, c.lands.pin);
+          })() +
+          "</button>") +
+        (citySummary(s.charter)
+          ? "<p>" + citySummary(s.charter) + "</p>"
+          : "") +
         routeLaws() +
         chapters
           .map(
@@ -184,6 +198,11 @@ function initRealm() {
           .join("") +
         "<p>Дары после 3, 6 и 9 раундов. Поражение отнимает одну жизнь.</p>",
     );
+    if ($("#trackRealm"))
+      $("#trackRealm").onclick = () => {
+        const c = cityRead();
+        openCity("menu", realmFocus(c));
+      };
     for (const button of dialog.querySelectorAll("[data-boss]"))
       button.onclick = () => scout(+button.dataset.boss);
   };
@@ -197,6 +216,12 @@ function initRealm() {
   else playMode(s);
 }
 function drawChapter() {
+  const standard = s.daily ? 0 : s.charter?.[7];
+  const flag = $("#fieldFlag");
+  if (flag.dataset.banner !== String(standard || 0)) {
+    flag.dataset.banner = standard || 0;
+    flag.innerHTML = standard ? standardArt(standard) : "";
+  }
   const act = chapterNo(s.round);
   $("#arena").className = "act" + act;
   $("#chapter").innerHTML =

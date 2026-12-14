@@ -861,6 +861,8 @@ function start({ confirmed = false } = {}) {
   $("#wideTimer").textContent = Math.ceil(b.deadline / 10) + " с";
 
   log("Бой начался. " + foes[b.k] + " · " + traits[b.k] + ".");
+  if (s.charter?.[7] && !s.daily)
+    log("Знамя · " + standards[s.charter[7] - 1].join(". "));
   if (b.charm) {
     const [name, effect] = trailFinds[b.charm - 1];
     log("Оберег · " + name + ". " + effect);
@@ -1280,6 +1282,8 @@ function reset(dismiss = false) {
 }
 dialog.addEventListener("click", (e) => {
   if (e.target.closest("[data-town]")) openCity("result");
+  const button = e.target.closest("[data-realm]");
+  if (button) openCity("result", +button.dataset.realm);
 });
 function result() {
   let win = s.stage === "reward",

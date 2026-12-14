@@ -1,4 +1,4 @@
-const version = "runosvet-v17";
+const version = "runosvet-v18";
 const files = [
   "./",
   "index.html",
@@ -7,6 +7,9 @@ const files = [
   "sky.css",
   "city.css",
   "city.js",
+  "marches.js",
+  "marches.css",
+  "marches.webp",
   "trails.js",
   "trails.css",
   "trails.webp",
