@@ -68,7 +68,11 @@ const { chromium } = require(process.cwd() + "/node_modules/playwright"),
     await p.emulateMedia({ reducedMotion: "reduce" });
     await p.evaluate(() => {
       s = fresh();
-      s.slots = [17, 24, 10, 19, 31, 5, 14, 1].map((id) => ({ id, l: 3 }));
+      s.relics = [
+        { id: 79, l: 2 },
+        { id: 77, l: 2 },
+      ];
+      s.slots = [32, 52, 10, 24, 5, 17, 14, 1].map((id) => ({ id, l: 3 }));
       draw();
     });
     for (let round = 1; round <= 12; round++) {
@@ -87,13 +91,24 @@ const { chromium } = require(process.cwd() + "/node_modules/playwright"),
       assert.equal(result.stage, round < 12 ? "reward" : "won");
       assert.equal(await p.locator(".breakdown tbody tr").count(), 8);
       if (round < 12) await p.locator("dialog > button").first().click();
+      if ([2, 5, 8, 10].includes(round)) {
+        const k = await p.evaluate(() => s.guest);
+        assert(Number.isInteger(k));
+        if (round === 2) {
+          await p.reload();
+          assert.equal(await p.evaluate(() => s.guest), k);
+        }
+        await p.click('[data-choice="0"]');
+        assert.equal(await p.evaluate(() => s.unique), 80 + 2 * k);
+        assert.equal(await p.locator("#unique").count(), 1);
+      }
     }
     await p.getByText("В главное меню", { exact: true }).click();
     await p.click("#history");
     assert.equal(await p.locator(".record").count(), 1);
     await p.click("#close");
     await p.click("#archive");
-    assert.equal(await p.locator("#book details").count(), 80);
+    assert.equal(await p.locator("#book details").count(), 96);
     assert.deepEqual(errors, []);
     console.log(
       "Daily, independent saves, drag/drop, exchange, audio, combat and menus OK",

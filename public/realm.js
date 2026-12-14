@@ -47,7 +47,10 @@ function remember() {
     won: s.stage === "won",
     round: s.round,
     lives: s.lives,
-    slots: s.slots.concat(s.relics || []),
+    slots: s.slots.concat(
+      s.relics || [],
+      s.unique != null ? [{ id: s.unique, l: 1 }] : [],
+    ),
   });
   try {
     localStorage.rvHistory = JSON.stringify(ledger.slice(0, 40));

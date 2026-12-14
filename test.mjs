@@ -1,12 +1,26 @@
 import fs from "node:fs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-const { fresh, setup, tick, roll, items, links, migrate, relicLevel, embark } =
-  Function(
-    fs.readFileSync("public/core.js", "utf8") +
-      fs.readFileSync("public/equipment.js", "utf8") +
-      ";return {fresh,setup,tick,roll,items,links,migrate,relicLevel,embark}",
-  )();
+const {
+  fresh,
+  setup,
+  tick,
+  roll,
+  items,
+  links,
+  migrate,
+  relicLevel,
+  embark,
+  planVisit,
+  acceptVisit,
+  synergies,
+  service,
+} = Function(
+  fs.readFileSync("public/core.js", "utf8") +
+    fs.readFileSync("public/equipment.js", "utf8") +
+    fs.readFileSync("public/paths.js", "utf8") +
+    ";return {fresh,setup,tick,roll,items,links,migrate,relicLevel,embark,planVisit,acceptVisit,synergies,service}",
+)();
 
 function at(ids, time) {
   const s = fresh();
@@ -24,7 +38,7 @@ assert.equal(at([null, null, null, 0], 23).event.hit, 7);
 assert.equal(at([4, 5], 150).event.fired.length, 2);
 assert.equal(at([5, 12], 27).event.hit, 16);
 assert.equal(at([12, null, 5], 27).event.hit, 10);
-assert.equal(at([1, 0], 28).event.hit, 18);
+assert.equal(at([1, 0], 28).event.hit, 21);
 assert.equal(at([13], 31).event.hit, 0);
 assert.equal(at([3, 13], 28).event.hit, 16);
 assert.equal(at([9], 150).b.poison, 10);
@@ -47,19 +61,19 @@ for (let id = 0; id < 64; id++) {
   assert.equal(b.totals[0].casts, 1);
   assert(Number.isFinite(b.enemy + b.hp + b.shield + b.poison));
 }
-assert.equal(items.length, 80);
+assert.equal(items.length, 96);
 assert.deepEqual(
   links(fresh()).map((x) => x.k),
-  [0, 7],
+  [0, 7, 10, 30],
 );
 assert.equal(at([null, null, null, 32, 52], 27).event.hit, 11);
 assert.equal(at([32, null, null, null, 52], 27).event.hit, 17);
-assert.equal(at([39, 57], 29).event.hit, 35);
+assert.equal(at([39, 57], 29).event.hit, 42);
 assert.equal(at([null, null, null, 32, 13], 28).event.hit, 0);
 assert.equal(setup(embark(1)).shield, 14);
 assert.deepEqual(
   links(embark(2)).map((x) => x.k),
-  [8],
+  [8, 25, 32],
 );
 const old = migrate({
   ...fresh(),
@@ -95,6 +109,81 @@ assert.equal(at([5, 4, 21], 1).b.shield, 3);
 assert.equal(at([0, 1, 3], 30).event.burn, 9);
 assert.equal(at([9, 24, 25], 157).b.poison, 12);
 assert.equal(at([28, 29, 31], 25).event.hit, 20);
+assert.equal(synergies.length, 74);
+const piece = (id) => ({ id, l: 1 });
+for (let k = 0; k < synergies.length; k++) {
+  const [title, test, partners, , rule, relic, element] = synergies[k];
+  const game = fresh();
+  game.slots.fill(null);
+  const id = items.findIndex((_, id) => test(id));
+  game.slots[0] = piece(id);
+  game.slots[1] = piece(partners.find((n) => n !== id));
+  const enabled = () => links(game).some((x) => x.k === k);
+  if (relic != null) {
+    assert(!enabled(), title);
+    game.relics[0] = piece(relic);
+  }
+  if (element != null) {
+    assert(!enabled(), title);
+    game.slots[4] = piece(element * 4);
+  }
+  assert(enabled(), title);
+  const battle = setup(game);
+  battle.hp = battle.top = battle.enemy = battle.max = 10000;
+  for (let j = 0; j < 180; j++) tick(game, battle);
+  assert(Number.isFinite(battle.hp + battle.enemy + battle.shield), title);
+  assert(battle.totals[0].casts > 0, title);
+  game.slots[7] = game.slots[1];
+  game.slots[1] = null;
+  assert(!enabled(), title);
+}
+for (let id = 32; id <= 47; id++) {
+  const outcomes = new Set();
+  for (const support of [0, 5, 9, 10, 15, 22, 34, 48, 50, 52, 57, 63]) {
+    if (id === support) continue;
+    const game = fresh();
+    game.slots.fill(null);
+    game.slots[0] = piece(id);
+    game.slots[1] = piece(support);
+    const battle = setup(game);
+    battle.enemy = 10000;
+    for (let i = 0; i < 130; i++) tick(game, battle);
+    outcomes.add(JSON.stringify(battle.totals[0]));
+  }
+  assert(outcomes.size >= 4, items[id][0]);
+}
+for (let k = 0; k < 8; k++) {
+  for (let choice = 0; choice <= 3; choice++) {
+    const game = {
+      ...embark(0),
+      met: [],
+      guest: k,
+      lives: 2,
+      relics: [piece(64), null],
+    };
+    assert(service(game).possible);
+    assert(acceptVisit(game, choice));
+    assert(!acceptVisit(game, choice));
+    if (choice <= 1) {
+      assert.equal(game.unique, 80 + k * 2 + choice);
+      const battle = setup(game);
+      battle.hp = battle.top = battle.enemy = battle.max = 10000;
+      for (let j = 0; j < 200; j++) tick(game, battle);
+      assert(Number.isFinite(battle.hp + battle.enemy + battle.shield));
+    }
+    assert.deepEqual(game.met, [k]);
+  }
+}
+for (const game of [daily, clone]) {
+  for (const round of [3, 6, 9, 11]) {
+    game.round = round;
+    planVisit(game);
+    assert(acceptVisit(game, 3));
+  }
+  assert.equal(new Set(game.met).size, 4);
+}
+assert.deepEqual(daily, clone);
+
 function simulate(s) {
   let b = setup(s);
   while (b.hp && b.enemy) tick(s, b);
@@ -173,6 +262,14 @@ for (let mode of [
         s.gold += 5 + 2 * relicLevel(s, 76) + 3 * s.perks.includes(2);
       }
       s.shop = roll(s);
+      if (b.hp) {
+        planVisit(s);
+        if (s.guest != null) {
+          const choice =
+            s.unique == null || rand() < 0.28 ? Number(rand() > 0.5) : 2;
+          if (!acceptVisit(s, choice)) acceptVisit(s, 3);
+        }
+      }
     }
     results[s.round - 1]++;
     if (s.round === 13) wins[s.hero]++;

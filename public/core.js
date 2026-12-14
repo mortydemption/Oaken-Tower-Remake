@@ -2,7 +2,7 @@
 const echoPower = [0, 100, 150, 200];
 const items = [
   ["Огонёк", (l) => `${7 * l} урона. Поджигает цель на 3 с.`, 3, 23],
-  ["Рубин", (l) => `${9 * l} урона. По горящей цели — ${18 * l}.`, 4, 28],
+  ["Рубин", (l) => `${9 * l} урона. По горящей цели — ${21 * l}.`, 4, 28],
   [
     "Перо феникса",
     (l) => `${9 * l} урона. Лечит на ${3 * l} за каждую руну огня.`,
@@ -274,8 +274,14 @@ function roll(s) {
       group === -1 ? id < 64 : category(id) === group,
     );
     const owned = choices.filter((id) => all.some((x) => x.id === id));
+    const wants = group === -1 ? sought(s) : null;
+    const picksForBuild = wants ? choices.filter((id) => wants.has(id)) : [];
     const targets =
-      owned.length && random(s) < (group === 3 ? 0.18 : 0.27) ? owned : choices;
+      picksForBuild.length && random(s) < 0.42
+        ? picksForBuild
+        : owned.length && random(s) < (group === 3 ? 0.18 : 0.27)
+          ? owned
+          : choices;
     const id = targets[Math.floor(random(s) * targets.length)];
     picks.push(id);
     pool.splice(pool.indexOf(id), 1);
@@ -305,7 +311,7 @@ function setup(s) {
     2 * (r - 1) +
     22 * s.perks.includes(3);
   const max = Math.round(
-    (99 + 42 * (r - 1) + 6.45 * r * r) *
+    (99 + 42 * (r - 1) + 7.65 * r * r) *
       [1, 1, 1.1, 1.52, 1.12, 1.16, 1.14, 1.25, 1.13, 1.09, 1, 1.16][r - 1],
   );
   const delay = k === 4 ? 24 : 32;
@@ -329,7 +335,7 @@ function setup(s) {
       3 * harmony[1],
     armor: k === 2 ? 20 : k === 9 ? 32 : 0,
     atk: Math.round(
-      (12 + 5.23 * r) *
+      (12 + 5.75 * r) *
         (k === 4
           ? 0.69
           : k === 7
@@ -555,7 +561,7 @@ function tick(s, b) {
         n = 7;
         break;
       case 1:
-        n = b.fire ? 18 : 9;
+        n = b.fire ? 21 : 9;
         break;
       case 2:
         n = 9;
@@ -585,7 +591,7 @@ function tick(s, b) {
         n = 6 * b.build.schools;
     }
     const damage = Math.round(
-      directPower(b, i, id, n, m) *
+      directPower(b, i, id, n, m, gear.path) *
         (b.harmony[0] && school(id) === 0 ? 1.2 : 1) *
         (1 + 0.18 * s.perks.includes(1)) *
         (b.harmony[3] && school(slots[i].id) === 3 ? 1.25 : 1) *

@@ -97,7 +97,7 @@ function awaken() {
     );
   }
   cinders();
-  fetch("valley.mp3")
+  fetch("dusk.mp3")
     .then((r) => r.arrayBuffer())
     .then((raw) => ctx.decodeAudioData(raw))
     .then((buffer) => {
@@ -273,7 +273,7 @@ function mixer() {
             '"></label>',
         )
         .join("") +
-      '</div><p>И. С. Бах · Прелюдия до мажор, BWV 846<br>Эмбиент-обработка для «Руносвета»</p><button id="muteAll"></button>',
+      '</div><p>Сумерки · Veni Emmanuel<br>Lo-fi ambient · по напеву из издания 1856 года</p><button id="muteAll"></button>',
   );
   function refresh() {
     $("#muteAll").textContent = sound ? "Выключить звук" : "Включить звук";

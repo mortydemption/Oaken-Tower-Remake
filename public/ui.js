@@ -25,7 +25,7 @@ function icon(k) {
 function art(n) {
   return (
     '<i class="item ' +
-    ["", "relic", "arms", "armor", "treasure"][Math.floor(n / 16)] +
+    ["", "relic", "arms", "armor", "treasure", "heirloom"][Math.floor(n / 16)] +
     '" style="--x:' +
     (n % 4) +
     ";--y:" +
@@ -66,7 +66,7 @@ function btn(id, text, cls = "") {
 }
 function modal(title, body, actions = {}, dismiss = true) {
   hideTip();
-  dialog.classList.remove("picker");
+  dialog.classList.remove("picker", "visit");
   dialog.innerHTML =
     '<div class="line"><h2>' +
     title +
@@ -165,8 +165,8 @@ function advice(id, i) {
   const a = [
     "Горение наносит 3 урона в секунду, с резонансом — 9. Повторный огонь обновляет время.",
     has(0) || has(3) || has(17)
-      ? "В снаряжении уже есть источник огня. Рубин сможет бить вдвое сильнее."
-      : "Для двойного урона добавьте Огонёк или Зенит.",
+      ? "В снаряжении уже есть источник огня. Рубин нанесёт усиленный удар."
+      : "Для усиления добавьте Огонёк или Зенит.",
     "Учитывает и само Перо. Чем больше огня, тем сильнее лечение.",
     "Горение наносит 3 урона в секунду, с резонансом — 9. Сочетается с Рубином.",
     "Щит проверяется в момент удара. Помогают Эгида, Клевер и Иней.",
@@ -215,8 +215,23 @@ function advice(id, i) {
 }
 function info(id, l, i) {
   const [name, desc, , cd] = items[id];
+  const live = links(s)
+    .filter((z) => z.i === i || z.others.includes(i))
+    .map((z) => z.k);
   const options = synergies.filter(
-    ([, test, partners]) => test(id) || partners.includes(id),
+    ([, test, partners, , , relic]) =>
+      test(id) || partners.includes(id) || relic === id,
+  );
+  const rank = (rule) =>
+    live.includes(synergies.indexOf(rule)) && s.slots[i]?.id === id
+      ? 3
+      : rule[5] && !relicLevel(s, rule[5])
+        ? 0
+        : s.slots.some((x) => x && rule[2].includes(x.id))
+          ? 2
+          : 1;
+  options.sort(
+    (a, b) => rank(b) - rank(a) || Number(b[7] === id) - Number(a[7] === id),
   );
   if (id >= 32) {
     const projected =
@@ -247,12 +262,17 @@ function info(id, l, i) {
       "</p>" +
       burden +
       (id >= 64
-        ? '<div class="advice">Не занимает места в сетке. Можно носить два разных артефакта.</div>'
+        ? '<div class="advice">' +
+          options
+            .map((rule) => "<b>" + rule[0] + "</b> · " + rule[3])
+            .join("") +
+          "</div>"
         : options
             .slice(0, 2)
             .map(
-              ([name, , , effect]) =>
+              ([name, , , effect], n) =>
                 '<div class="advice"><b>' +
+                (rank(options[n]) === 3 ? "✓ " : "") +
                 name +
                 "</b> · " +
                 effect +
@@ -334,7 +354,7 @@ function draw() {
   $("#title").innerHTML = "Снаряжение <small>" + used + " / 8</small>";
   $("#guide").textContent =
     sel >= 0
-      ? "Укажите ячейку для обмена или нажмите на тот же предмет."
+      ? "Выберите место. Зелёным показаны новые связки, красным — потерянные."
       : !used
         ? "Купите предмет в лавке."
         : s.round === 1 && used <= 3
@@ -357,6 +377,21 @@ function draw() {
   document.querySelectorAll(".slot").forEach((el, i) => {
     const x = s.slots[i];
     el.onclick = () => slot(i);
+    if (sel >= 0 && i !== sel) {
+      const { gained, lost, html } = swapPreview(i);
+      if (gained.length || lost.length)
+        el.insertAdjacentHTML(
+          "beforeend",
+          '<span class="preview">' +
+            (gained.length
+              ? '<b class="plus">+' + gained.length + "</b>"
+              : "") +
+            (lost.length ? '<b class="minus">−' + lost.length + "</b>" : "") +
+            "</span>",
+        );
+      hint(el, html);
+      return;
+    }
     hint(
       el,
       () =>
@@ -425,7 +460,7 @@ function draw() {
       })
       .join(
         "",
-      )}</div><button id="catalog">Книга предметов <span>80</span></button>`;
+      )}</div><button id="catalog">Книга предметов <span>${items.length}</span></button>`;
   $("#catalog").onclick = codex;
   if (undo) {
     $("#undo").ariaLabel = "Отменить последнее действие";
@@ -461,6 +496,7 @@ function draw() {
     el.onclick = () =>
       modal(x ? "Улучшение" : "В лавке", detail(), {
         ["!" + el.nextElementSibling.innerHTML]: () => buy(i),
+        "Связки предмета": () => browsePaths(-1, id),
       });
   });
   $("#lock").onclick = () => {
@@ -481,7 +517,8 @@ function draw() {
   document
     .querySelectorAll("[data-buy]")
     .forEach((el) => (el.onclick = () => buy(+el.dataset.buy)));
-  if (s.stage !== "shop") result();
+  if (s.guest != null) visitorCard();
+  else if (s.stage !== "shop") result();
 }
 function markPartners(i, state = s) {
   for (const link of links(state)) {
@@ -503,27 +540,23 @@ function renderLinks() {
       .map((name) => '<button class="bond">' + name + "</button>")
       .join("") +
     (names.length > 3 ? "<small>+" + (names.length - 3) + "</small>" : "");
-  const show = () => {
-    stopForInfo();
-    modal(
-      "Связки",
-      "<p>Предметы должны соприкасаться стороной. Каждая связка действует один раз на подходящий предмет.</p>" +
-        synergies
-          .map(
-            ([name, , partners, desc]) =>
-              '<div class="recipe ' +
-              (names.includes(name) ? "enabled" : "") +
-              '"><b>' +
-              (names.includes(name) ? "✓ " : "") +
-              name +
-              "</b><p>" +
-              desc +
-              "</p></div>",
-          )
-          .join(""),
+  const show = () => browsePaths();
+  if (s.unique != null) {
+    main.insertAdjacentHTML(
+      "afterbegin",
+      '<button id="unique" aria-label="' +
+        items[s.unique][0] +
+        '">' +
+        art(s.unique) +
+        "</button>",
     );
-  };
-  main.querySelectorAll("button").forEach((el, i) => {
+    hint($("#unique"), uniqueInfo);
+    $("#unique").onclick = () => {
+      stopForInfo();
+      modal("Уникальная вещь", uniqueInfo());
+    };
+  }
+  main.querySelectorAll("button:not(#unique)").forEach((el, i) => {
     el.onclick = show;
     if (i) {
       const link = active.find((o) => o.title === names[i - 1]);
@@ -594,6 +627,7 @@ function slot(i) {
       sel = i;
       draw();
     },
+    "Связки предмета": () => browsePaths(-1, x.id),
     ["Продать " + cost(value)]: () => {
       if (s.slots.filter(Boolean).length === 1)
         return toast("Оставьте хотя бы один предмет");
@@ -655,6 +689,7 @@ function start({ confirmed = false } = {}) {
   undo = null;
   window.scrollTo(0, 0);
   running = true;
+  b.proc = {};
   paused = false;
   fx(180);
   document.body.classList.add("combat");
@@ -772,6 +807,7 @@ function step() {
       .map((v, i) => ({ ...v, i }))
       .sort((a, b) => b.damage - a.damage)[0];
     s.report = {
+      procs: b.proc,
       breakdown: b.totals,
       time: b.turn,
       damage: best.damage,
@@ -794,6 +830,7 @@ function step() {
     if (["won", "lost"].includes(s.stage)) remember();
     if (s.stage === "won") {
       const collection = wonRunes();
+      if (s.unique != null) collection.add(s.unique);
       s.slots.concat(s.relics).forEach((x) => {
         if (x) collection.add(x.id);
       });
@@ -862,7 +899,8 @@ function report() {
     " &nbsp; Создано щита · " +
     r.shield +
     "</div>" +
-    breakdown
+    breakdown +
+    procReport(r)
   );
 }
 function reset(dismiss = false) {
@@ -914,7 +952,7 @@ function result() {
         s.round +
         " из 12. Ваша сборка — " +
         s.slots
-          .concat(s.relics)
+          .concat(s.relics, s.unique != null ? [{ id: s.unique, l: 1 }] : [])
           .filter(Boolean)
           .map((x) => items[x.id][0] + " " + x.l)
           .join(", ") +
@@ -942,7 +980,10 @@ function result() {
     delete s.choices;
     delete s.report;
     s.gold += income;
-    if (win) s.round++;
+    if (win) {
+      s.round++;
+      planVisit(s);
+    }
     let offers = roll(s);
     const free = offers.filter((n) => !s.shop.includes(n));
     s.shop = s.locked ? s.shop.map((n) => n ?? free.shift()) : offers;
@@ -1022,7 +1063,7 @@ $("#help").onclick = () => {
   stopForInfo();
   modal(
     "Как играть",
-    "<p>Пройдите 12 раундов с тремя жизнями. После каждого боя здоровье восстанавливается.</p><p><b>1. Лавка.</b> Цена на кнопке покупки. Нажмите на название для подробностей. Копии повышают уровень до III. Золото сохраняется.</p><p><b>2. Снаряжение.</b> Восемь ячеек для оружия, брони и рун. Перетаскивайте их или выбирайте места касанием. Нажмите «Связки», чтобы узнать, что поставить рядом. Три руны одной школы включают резонанс. Третий предмет брони и каждый следующий снижают базовый щит от брони. Процент указан в подсказке.</p><p><b>3. Артефакты.</b> Два отдельных места для постоянных эффектов.</p><p><b>4. Бой.</b> Таймеры идут одновременно. Победите за 40 секунд. Щит принимает обычный урон. Горение и яд действуют каждую секунду, яд проходит сквозь щит.</p>",
+    "<p>Пройдите 12 раундов с тремя жизнями. После каждого боя здоровье восстанавливается.</p><p><b>1. Лавка.</b> Цена на кнопке покупки. Нажмите на название для подробностей. Копии повышают уровень до III. Золото сохраняется.</p><p><b>2. Снаряжение.</b> Восемь ячеек для оружия, брони и рун. Перетаскивайте их или выбирайте места касанием. Нажмите «Связки», чтобы узнать, что поставить рядом. Три руны одной школы включают резонанс. Третий предмет брони и каждый следующий снижают базовый щит от брони. Процент указан в подсказке.</p><p><b>3. Артефакты.</b> Два отдельных места для постоянных эффектов. Перед раундами 3, 6, 9 и 11 вас встретит путник. Он предлагает особую вещь, услугу или золото. Носить можно один уникум. Он действует на каждое оружие отдельно. Если оружия нет, эффект получает руна в первой ячейке.</p><p><b>4. Бой.</b> Таймеры идут одновременно. Победите за 40 секунд. Щит принимает обычный урон. Горение и яд действуют каждую секунду, яд проходит сквозь щит.</p>",
   );
 };
 $("#menu").onclick = () => {
@@ -1087,7 +1128,15 @@ function codex() {
       '.</p><input id="search" placeholder="Найти предмет или эффект" aria-label="Поиск"><div id="filters"></div><section id="book"></section>',
   );
   let filter = -1;
-  const tags = ["Все", "Руны", "Оружие", "Броня", "Артефакты", "Связки"];
+  const tags = [
+    "Все",
+    "Руны",
+    "Оружие",
+    "Броня",
+    "Артефакты",
+    "Уникумы",
+    "Связки",
+  ];
   function list() {
     const q = $("#search").value.toLowerCase().trim();
     $("#filters").innerHTML = tags
@@ -1103,7 +1152,7 @@ function codex() {
           }),
       );
     $("#book").innerHTML =
-      (filter === 4
+      (filter === 5
         ? synergies
             .filter(([name, , , effect]) =>
               (name + effect).toLowerCase().includes(q),
@@ -1136,12 +1185,18 @@ function codex() {
               (cd ? sec(cd) + " с" : "Пассивно") +
               "</small></summary><p>" +
               itemTag(id) +
-              " · " +
-              price +
-              " зол.</p>" +
-              [1, 2, 3]
-                .map((l) => "<p>" + roman[l] + " · " + desc(l) + "</p>")
-                .join("") +
+              (id >= 80
+                ? " · " +
+                  visitors[(id - 80) >> 1][0] +
+                  "</p><p>" +
+                  desc() +
+                  "</p>"
+                : " · " +
+                  price +
+                  " зол.</p>" +
+                  [1, 2, 3]
+                    .map((l) => "<p>" + roman[l] + " · " + desc(l) + "</p>")
+                    .join("")) +
               "</details>"
             );
           })
@@ -1178,6 +1233,12 @@ function transfer() {
       const valid = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
       if (
         !valid(a.round, 1, 12) ||
+        (a.unique != null && !valid(a.unique, 80, 95)) ||
+        (a.met !== undefined &&
+          (!Array.isArray(a.met) ||
+            a.met.length > 4 ||
+            !a.met.every((n) => valid(n, 0, 7)) ||
+            new Set(a.met).size !== a.met.length)) ||
         !valid(a.lives, 1, 3) ||
         !valid(a.gold, 0, 1000) ||
         a.stage !== "shop" ||
@@ -1219,6 +1280,8 @@ function transfer() {
             undo = null;
             s = {
               round: a.round,
+              unique: a.unique,
+              met: a.met || [],
               hero: valid(a.hero, 0, 2) ? a.hero : undefined,
               lives: a.lives,
               gold: a.gold,

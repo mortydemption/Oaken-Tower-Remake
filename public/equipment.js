@@ -244,7 +244,7 @@ items.push(
     0,
   ],
 );
-const guardRate = (gear) => Math.min(1, 2.25 / Math.max(1, gear));
+const guardRate = (gear) => Math.min(1, 2.52 / Math.max(1, gear));
 const ranged = (id) => [35, 39, 43].includes(id);
 const weapon = (id) => id >= 32 && id < 48;
 const armour = (id) => id >= 48 && id < 64;
@@ -272,7 +272,7 @@ const synergies = [
     "Ледяная стена",
     armour,
     [4, 5, 6, 20, 21, 22, 23],
-    "Броня рядом со льдом даёт ещё 2 щита при срабатывании.",
+    "Броня рядом со льдом даёт ещё 1 щит при срабатывании.",
   ],
   [
     "Громовой залп",
@@ -322,8 +322,15 @@ function links(s) {
   s.slots.forEach((x, i) => {
     if (!x) return;
     synergies.forEach(([title, test, partners, desc], k) => {
-      if (!test(x.id)) return;
+      if (!test(x.id) || (synergies[k][5] && !relicLevel(s, synergies[k][5])))
+        return;
       const others = near(s, i, (id) => partners.includes(id));
+      const element = synergies[k][6];
+      if (element != null) {
+        const runes = near(s, i, (n) => school(n) === element);
+        if (!others.length || !runes.length) return;
+        others.push(...runes);
+      }
       if (others.length) list.push({ title, i, others, desc, k });
     });
   });
@@ -341,6 +348,7 @@ function prepareBuild(s) {
     schools: new Set(ids.filter((id) => id < 32).map(school)).size,
     buffs,
     relic: Array.from({ length: 16 }, (_, i) => relicLevel(s, i + 64)),
+    counters: [],
     strikes: 0,
     triggers: 0,
   };
@@ -482,24 +490,35 @@ function equipCast(s, b, event) {
     if (relic[14]) b.fire += 6 * relic[14];
     if (buffs[i].has(1)) b.poison++;
   }
+  const path =
+    weapon(id) ||
+    (id >= 0 &&
+      id < 32 &&
+      (buffs[i].size || (!arms && i === 0 && s.unique != null)))
+      ? resolvePaths(s, b, event, hasten)
+      : { add: 0, boost: 0, slow: 0, guard: 0, heal: 0 };
   const dice = ++b.build.triggers % 4 === 0 ? 3 * relic[9] : 0;
   return {
     n,
+    path,
     g:
-      Math.round(power(g) * guardRate(gear)) + dice + (buffs[i].has(2) ? 2 : 0),
-    h: power(h) + extra + (buffs[i].has(5) ? 2 : 0),
-    slow,
+      path.guard +
+      Math.round(power(g) * guardRate(gear)) +
+      dice +
+      (buffs[i].has(2) ? 1 : 0),
+    h: path.heal + power(h) + extra + (buffs[i].has(5) ? 2 : 0),
+    slow: slow + path.slow,
   };
 }
-function directPower(b, i, id, n, m) {
+function directPower(b, i, id, n, m, path) {
   const { types, buffs, relic } = b.build;
   const tag = buffs[i];
   let plus = 0,
     boost =
       b.build.hero === 0 && id >= 0 && id < 32
-        ? 12
+        ? 8
         : b.build.hero === 2 && ranged(id)
-          ? 10
+          ? 18
           : 0;
   if (weapon(id)) {
     boost += relic[0] * 12;
@@ -514,7 +533,7 @@ function directPower(b, i, id, n, m) {
   if (ranged(id)) boost += relic[10] * 30;
   if (id >= 0 && id < 32) boost += relic[13] * 14;
   if (types === 3) boost += relic[15] * 13;
-  return (n * m + plus) * (1 + boost / 100);
+  return (n * m + plus + path.add) * (1 + (boost + path.boost) / 100);
 }
 function migrate(s) {
   s.slots = Array.from({ length: 8 }, (_, i) => s.slots[i] || null);
@@ -527,7 +546,7 @@ const heroes = [
   {
     name: "Альден",
     role: "Чародей",
-    skill: "+12% к прямому урону рун",
+    skill: "+8% к прямому урону рун",
     atlas: "cast",
     kit: [32, 52, 0],
   },
@@ -541,7 +560,7 @@ const heroes = [
   {
     name: "Эйра",
     role: "Следопыт",
-    skill: "+10% к урону луков, арбалетов и пращей",
+    skill: "+18% к урону луков, арбалетов и пращей",
     atlas: "ranger",
     kit: [39, 57, 15],
   },
