@@ -1,0 +1,52 @@
+.scoutSea {
+  border: 1px solid #826846;
+  margin: 10px 0;
+}
+.scoutSea .face {
+  width: 23%;
+}
+.warden {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 40%;
+  height: 100%;
+  overflow: hidden;
+}
+.warden .face {
+  position: absolute;
+  width: 100%;
+  mask-image: linear-gradient(90deg, transparent, black);
+  filter: sepia(0.25) saturate(0.7);
+}
+.warden svg {
+  position: absolute;
+  left: 5%;
+  top: -5%;
+  height: 82%;
+  transform-origin: 50% 0;
+  filter: drop-shadow(0 3px 4px #111);
+}
+#valley .seaPier {
+  position: absolute;
+  width: 24%;
+  height: auto;
+  left: 9%;
+  bottom: 5%;
+  background: none;
+  border: none;
+  display: block;
+  padding: 0;
+  z-index: 2;
+}
+.seaPier svg {
+  display: block;
+  width: 100%;
+}
+.seaPier small {
+  display: block;
+  background: #102333df;
+  color: #ffdc91;
+  font-size: 11px;
+  white-space: normal;
+}

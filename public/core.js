@@ -758,7 +758,7 @@ function tick(s, b) {
       case 15:
         n = 6 * b.build.schools;
     }
-    const damage = Math.round(
+    let damage = Math.round(
       directPower(b, i, id, n, m, gear.path) *
         (s.marks?.[i] === 0 ? 1.1 : 1) *
         (b.harmony[0] && school(id) === 0 ? 1.2 : 1) *
@@ -766,6 +766,7 @@ function tick(s, b) {
         (b.harmony[3] && school(slots[i].id) === 3 ? 1.25 : 1) *
         (!i && s.perks.includes(4) ? 1.4 : 1),
     );
+    if (s.sea) damage = seaHooks.damage(s, b, i, damage, id);
     const sunder =
       id === 33 ? Math.min(damage, Math.max(0, b.armor - hit - damage)) : 0;
     hit += damage + sunder;

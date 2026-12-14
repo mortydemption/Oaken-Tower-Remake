@@ -550,6 +550,34 @@ cases[29] = async (p, tap) => {
   );
 };
 
+cases[30] = async (p, tap) => {
+  assert(
+    await p.evaluate(() => {
+      const a = seaNew(0, 17);
+      a.step = 3;
+      a.route = 1;
+      for (let kind of [1, 2, 3]) {
+        a.intel = { kind, slot: 0 };
+        const g = seaGame(a),
+          b = setup(g);
+        b.shield = 125;
+        b.enemy = b.max / 2;
+        b.fire = 100;
+        for (let i = 0; i < 31; i++) tick(g, b);
+        if (kind === 2 ? !b.sea.held : !b.sea.spent) return false;
+      }
+      a.wins = 3;
+      seaSettle(a, { state: { hp: 6, enemy: 0, turn: 101 }, win: true });
+      seaSave(a);
+      validateProfile(profileRead());
+      return a.pier && a.journal.length === 1;
+    }),
+  );
+  await tap("#town");
+  await tap(".seaPier");
+  assert(await p.isVisible("#resumeSea"));
+};
+
 (async () => {
   const browser = await (process.env.WEBKIT ? webkit : chromium).launch();
   try {

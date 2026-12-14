@@ -199,6 +199,7 @@ function seaScape(a) {
         a.coins +
         " мон.</small>"
       : "") +
+    (seaHooks.scene?.(a) || "") +
     "</div>"
   );
 }

@@ -1,6 +1,6 @@
 const shellHash =
-  "36d0ade233fef273d3eb23a46b2dd1942b60ce61a80b5df669e0e2d296bb38d1";
-const version = "runosvet-v29-" + shellHash.slice(0, 12);
+  "0254e0ceaaf2b81cae20cbbf1751275bd3b4a710998a9faa24e669df3f8f2dd6";
+const version = "runosvet-v30-" + shellHash.slice(0, 12);
 const files = [
   "./",
   "index.html",
@@ -36,6 +36,8 @@ const files = [
   "sync.css",
   "sea.js",
   "sea.css",
+  "captain.js",
+  "captain.css",
   "ui.js",
   "interface.js",
   "interface.css",
