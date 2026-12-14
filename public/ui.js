@@ -391,6 +391,8 @@ function draw() {
     .join("");
   document.querySelectorAll(".slot").forEach((el, i) => {
     const x = s.slots[i];
+    if (x && weapon(x.id))
+      el.style.setProperty("--c", colors[castSchool(i, x.id, 1)] || hue(x.id));
     el.onclick = () => slot(i);
     if (sel >= 0 && i !== sel) {
       const { gained, lost, html } = swapPreview(i);
@@ -467,6 +469,7 @@ function draw() {
     "gold",
   );
   $("#fight").onclick = start;
+  mobileActions(false);
   $("#shop").innerHTML =
     `<div class="merchant"><small>Купчиха Мира</small><h2>Лавка</h2><div class="wallet">${cost(s.gold)}<span>золота</span></div></div><div class="bar"><span>В продаже</span><div class="tools2">${undo ? btn("undo", "↶") : ""}${btn("lock", icon("lock"), s.locked ? "selected" : "")}${btn("reroll", icon("refresh") + "Обновить " + cost(2))}</div></div><div class="cards">${s.shop
       .map((n, i) => {
@@ -531,7 +534,7 @@ function draw() {
       if (pos >= 0) $("#slots").children[pos].classList.add("linked");
     });
     el.onclick = () =>
-      modal(x ? "Улучшение" : "В лавке", detail(), {
+      modal(x ? "Улучшение" : "В лавке", detail() + previewButton(id, pos), {
         ["!" + el.nextElementSibling.innerHTML]: () => buy(i),
         "Связки предмета": () => browsePaths(-1, id),
       });
@@ -649,7 +652,7 @@ function slot(i) {
   if (running) {
     if (x) {
       stopForInfo();
-      modal("Предмет в бою", info(x.id, x.l, i));
+      modal("Предмет в бою", info(x.id, x.l, i) + previewButton(x.id, i));
     }
     return;
   }
@@ -666,7 +669,7 @@ function slot(i) {
   }
   if (!x) return toast("Выберите предмет в лавке");
   const value = salvage(x);
-  modal("Снаряжение", info(x.id, x.l, i), {
+  modal("Снаряжение", info(x.id, x.l, i) + previewButton(x.id, i), {
     "!Переместить": () => {
       sel = i;
       draw();
@@ -740,6 +743,7 @@ function start({ confirmed = false } = {}) {
   fx(180);
   document.body.classList.add("combat");
   $("#play").innerHTML = btn("pause", "Пауза") + btn("speed", "×" + s.speed);
+  mobileActions(true);
   $("#pause").onclick = () => {
     paused = !paused;
     $("#pause").textContent = paused ? "Дальше" : "Пауза";
@@ -768,6 +772,8 @@ function start({ confirmed = false } = {}) {
     ". Нажмите на предмет для паузы и подробностей.";
   fightLog = [];
   setupLedger();
+  if (matchMedia("(max-height:500px) and (max-width:960px)").matches)
+    $("#arena").scrollIntoView({ block: "start" });
   log("Бой начался. " + foes[b.k] + " · " + traits[b.k] + ".");
   schedule();
 }
@@ -804,7 +810,15 @@ function step() {
   });
   if (fired.length || ret || poison || burn) {
     updateMeters();
-    for (const { i } of fired) pulse(i);
+    for (const { i } of fired) {
+      pulse(i);
+      const id = s.slots[i].id;
+      if (weapon(id))
+        $("#slots").children[i].style.setProperty(
+          "--c",
+          colors[castSchool(i, id, b.totals[i].casts + 1)] || hue(id),
+        );
+    }
     const label = fired.map(({ i }) => items[s.slots[i].id][0]).join(" + ");
     log(
       [
@@ -821,13 +835,7 @@ function step() {
         .filter(Boolean)
         .join(" · "),
     );
-    if (hit) {
-      fired
-        .filter((x) => x.gear.dealt > 0)
-        .sort((x, y) => y.gear.dealt - x.gear.dealt)
-        .slice(0, s.speed === 4 ? 1 : 3)
-        .forEach((x, i) => castFX(x.id, [0, 1, -1][i]));
-    }
+    buildFX(fired);
     if (ret) {
       castFX(-1);
     }
@@ -1263,6 +1271,7 @@ function codex() {
                   [1, 2, 3]
                     .map((l) => "<p>" + roman[l] + " · " + desc(l) + "</p>")
                     .join("")) +
+              previewButton(id) +
               "</details>"
             );
           })
@@ -1375,3 +1384,51 @@ function transfer() {
     }
   };
 }
+
+function mobileActions(combat) {
+  const play = $("#play");
+  play.insertAdjacentHTML(
+    "afterbegin",
+    '<div class="thumbNav"><button id="jump"></button>' +
+      (combat
+        ? btn("journal", "Журнал")
+        : '<span aria-label="Золото">' +
+          cost(s.gold) +
+          '</span><button id="revert" aria-label="Отменить действие" ' +
+          (undo ? "" : "disabled") +
+          ">↶</button>") +
+      "</div>",
+  );
+  if (combat) $("#journal").onclick = () => $("#openLog").click();
+  else $("#revert").onclick = () => $("#undo")?.click();
+  $("#jump").onclick = () => {
+    const back = $("#jump").dataset.back === "true";
+    const offset =
+      getComputedStyle($("#loadout")).position === "sticky"
+        ? $("#loadout").offsetHeight
+        : 0;
+    const top = back
+      ? 0
+      : scrollY + $("#shop").getBoundingClientRect().top - offset - 8;
+    window.scrollTo({ top, behavior: subtle() ? "instant" : "smooth" });
+  };
+  requestAnimationFrame(updateJump);
+}
+function updateJump() {
+  const button = $("#jump");
+  if (!button || !button.offsetWidth) return;
+  const remaining =
+    document.documentElement.scrollHeight - innerHeight - scrollY;
+  const back =
+    $("#arena").getBoundingClientRect().bottom < 80 ||
+    (scrollY > 2 && remaining < 4);
+  if (String(back) === button.dataset.back) return;
+  button.dataset.back = back;
+  button.innerHTML = back
+    ? "↑ Арена"
+    : document.body.classList.contains("combat")
+      ? "Сводка ↓"
+      : icon("shop") + "Лавка";
+}
+window.addEventListener("scroll", updateJump, { passive: true });
+window.addEventListener("resize", updateJump);

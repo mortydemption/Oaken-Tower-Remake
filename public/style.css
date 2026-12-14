@@ -3088,3 +3088,251 @@ body:not(.subtle) .trophy .item {
     opacity: 1;
   }
 }
+
+dialog [data-preview] {
+  color: #ffdc9b;
+  min-height: 42px;
+  margin: 10px 0;
+  font-size: 15px;
+}
+.theatre {
+  padding-bottom: 10px;
+}
+.stageView {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 2;
+  background-size: cover;
+  background-position: center;
+  border: 1px solid #a68951;
+  border-radius: 8px;
+  isolation: isolate;
+}
+.stageView:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse, #10212c77, #04131ec9);
+}
+.stageView canvas {
+  position: absolute;
+  width: 46%;
+  bottom: 6%;
+  left: -3%;
+  filter: drop-shadow(0 3px 5px #0009);
+}
+.stageView canvas:nth-child(2) {
+  left: 54%;
+}
+.stageView canvas:last-child {
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  filter: none;
+  mix-blend-mode: screen;
+}
+.palette,
+.scrub {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 8px 0;
+}
+.palette button,
+.scrub button {
+  width: auto;
+  margin: 0;
+  min-height: 42px;
+  padding: 3px;
+  font-size: clamp(12px, 3vw, 15px);
+}
+.palette button {
+  flex: 1;
+  color: var(--t);
+}
+.palette button[aria-pressed="true"] {
+  border-color: currentColor;
+  box-shadow: inset 0 -3px currentColor;
+  background: #314248;
+}
+.scrub input {
+  flex: 1;
+  min-width: 0;
+  accent-color: #ecc581;
+  height: 36px;
+}
+.scrub button {
+  width: 44px;
+}
+.thumbNav {
+  display: none;
+}
+@media (max-width: 700px), (max-height: 500px) and (max-width: 960px) {
+  html {
+    scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+  #game {
+    padding-bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+  #play {
+    position: fixed;
+    z-index: 9;
+    inset: auto 0 0;
+    background: linear-gradient(#213439, #091317);
+    border-top: 1px solid #bc955c;
+    box-shadow: 0 -4px 18px #050e1570;
+    justify-content: center;
+    gap: 7px;
+    padding: 7px max(8px, env(safe-area-inset-right))
+      calc(7px + env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
+  }
+  .thumbNav {
+    display: flex;
+    align-items: center;
+    justify-content: space-evenly;
+    gap: 6px;
+    flex: 1;
+    max-width: 320px;
+  }
+  #play button:not(.gold),
+  #play #fight {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 6px 8px;
+    font-size: 14px;
+    gap: 5px;
+  }
+  #play #fight {
+    min-width: 29%;
+    font-size: 18px;
+  }
+  #play #jump,
+  #play #pause {
+    flex: 1;
+    max-width: 135px;
+  }
+  #play #revert {
+    font-size: 23px;
+    line-height: 1;
+  }
+  #revert:disabled {
+    opacity: 0.35;
+  }
+  #jump svg {
+    width: 17px;
+  }
+  .thumbNav .cost {
+    color: #ffe0a6;
+    font-size: 16px;
+  }
+  #guide {
+    width: 100%;
+    max-width: none;
+  }
+  .command {
+    min-height: 0;
+  }
+  #close,
+  .tools2 button,
+  #guild button {
+    min-height: 40px;
+  }
+  #close {
+    min-width: 40px;
+  }
+  .purchase {
+    min-height: 54px;
+  }
+  #shop .cards article {
+    scroll-margin-top: 6px;
+  }
+  #play button:active,
+  .purchase:active {
+    filter: brightness(1.24);
+  }
+  #shop {
+    margin-bottom: 6px;
+  }
+}
+@media (max-width: 359px) {
+  #play button:not(.gold),
+  #play #fight {
+    padding: 5px;
+    font-size: 13px;
+  }
+  #play #fight {
+    font-size: 16px;
+  }
+  #jump svg {
+    display: none;
+  }
+}
+dialog:has([data-preview]) > .line:first-child {
+  position: sticky;
+  top: -26px;
+  z-index: 3;
+  background: linear-gradient(#21343d, #1b2d35);
+  border-bottom: 1px solid #a68853;
+  padding: 10px 0;
+  margin-top: -10px;
+}
+dialog:has([data-preview]) {
+  scroll-padding-top: 64px;
+}
+@media (max-width: 700px) {
+  dialog:has([data-preview]) > .line:first-child {
+    top: -18px;
+  }
+  .combat .clock {
+    bottom: 5px;
+    font-size: 11px;
+    background: #061012df;
+  }
+  .combat .slot .item {
+    margin-bottom: 10px;
+  }
+  #play #pause {
+    color: #ffe4ad;
+    border-color: #c8a469;
+  }
+  .tools button {
+    min-height: 40px;
+    min-width: 32px;
+  }
+  .tools {
+    gap: 0;
+  }
+}
+@media (max-height: 500px) and (max-width: 960px) {
+  .combat #arena {
+    height: calc(100svh - 82px - env(safe-area-inset-bottom));
+    min-height: 170px;
+  }
+}
+
+.theatre .resonanceToggle {
+  min-height: 40px;
+  font-size: 14px;
+  margin-top: 6px;
+}
+.resonanceToggle[aria-pressed="true"]:enabled {
+  color: #ffdc9b;
+  border-color: #ffdc9b;
+  background: #40372e;
+}
+.resonanceToggle[aria-pressed="true"]:enabled:before {
+  content: "✓ ";
+}
+.resonanceToggle:disabled {
+  opacity: 0.45;
+}
+@media (max-height: 500px) {
+  .theatre .stageView {
+    max-width: 300px;
+    margin: auto;
+  }
+  dialog:has([data-preview]) > .line:first-child {
+    position: static;
+  }
+}

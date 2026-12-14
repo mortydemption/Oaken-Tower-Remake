@@ -127,7 +127,9 @@ function weather() {
       const next = Math.min(...b.ready) - b.turn - delta;
       if (next <= 7 && next >= 0) {
         const i = b.ready.indexOf(Math.min(...b.ready));
-        const color = hue(s.slots[i].id);
+        const id = s.slots[i].id,
+          element = castSchool(i, id, b.totals[i].casts + 1);
+        const color = colors[element] || hue(id);
         circle(
           ctx,
           w * 0.22,
@@ -136,6 +138,7 @@ function weather() {
           t,
           1 - next / 7,
           color,
+          element,
         );
       }
       if (b.next <= 7)
@@ -152,7 +155,7 @@ function weather() {
   }
   weatherFrame = requestAnimationFrame(paint);
 }
-function circle(c, x, y, r, time, p, color) {
+function circle(c, x, y, r, time, p, color, element = -1) {
   c.save();
   c.translate(x, y);
   c.scale(0.7 + 0.3 * p, 0.22 + 0.1 * p);
@@ -168,15 +171,28 @@ function circle(c, x, y, r, time, p, color) {
     c.arc(0, 0, r * scale, 0, Math.PI * 2);
     c.stroke();
   }
-  c.beginPath();
-  for (let j = 0; j < 7; j++) {
-    c.lineTo(
-      Math.cos((j * Math.PI * 2) / 3) * r * 0.78,
-      Math.sin((j * Math.PI * 2) / 3) * r * 0.78,
-    );
-    if (j === 3) c.rotate(Math.PI / 3);
+  const teeth = [9, 6, 5, 8][element] || 6;
+  for (let i = 0; i < teeth; i++) {
+    c.rotate((Math.PI * 2) / teeth);
+    c.beginPath();
+    if (element === 0) {
+      c.moveTo(0.36 * r, 0);
+      c.quadraticCurveTo(0.62 * r, 0.23 * r, 0.77 * r, 0);
+      c.lineTo(0.44 * r, -0.08 * r);
+    } else if (element === 1) {
+      c.moveTo(0, 0);
+      c.lineTo(0.77 * r, 0);
+      c.moveTo(0.38 * r, -0.19 * r);
+      c.lineTo(0.58 * r, 0);
+      c.lineTo(0.38 * r, 0.19 * r);
+    } else if (element === 2) {
+      c.ellipse(0.43 * r, 0, 0.35 * r, 0.16 * r, 0.25, 0, Math.PI * 2);
+    } else {
+      c.moveTo(0.78 * r, 0);
+      c.lineTo(-0.39 * r, 0.675 * r);
+    }
+    c.stroke();
   }
-  c.stroke();
   for (let i = 0; i < 32; i++) {
     c.rotate(Math.PI / 16);
     c.fillStyle = color;

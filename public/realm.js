@@ -281,11 +281,12 @@ function undoTrade() {
 // The combat clock is deterministic. Visuals interpolate independently between ticks.
 const effects = [];
 let animating = false;
-function castFX(id, lane = 0) {
+function castFX(id, lane = 0, style = {}) {
   spellSound(id);
   if (subtle()) return;
   const reverse = id === -1;
   effects.push({
+    ...style,
     id,
     at: sceneNow(),
     lane,
@@ -333,13 +334,27 @@ function renderFX() {
       effects.splice(idx, 1);
       continue;
     }
-    const rev = e.id === -1,
-      lightning = [12, 31].includes(e.id);
+    const rev = e.id === -1;
     const target = rev ? $("#hero .actor") : $("#monster .actor");
     const shift = ((parseFloat(target.style.left) || 50) - 50) * 0.0028;
     const end = (rev ? 0.22 : 0.78) + shift,
       start = rev ? 0.72 : Math.min(0.48, 0.22 + (0.23 * h) / w);
-    const p = Math.min(1, t / (lightning ? 0.14 : 0.4));
+    if (e.id >= 0 && e.id < 48) {
+      const heroShift =
+        ((parseFloat($("#hero .actor").style.left) || 50) - 50) * 0.0028;
+      e.launch ??= Math.min(start + heroShift, end - 0.08);
+      if (selfCasts.has(e.id)) e.launch = 0.22 + heroShift;
+      drawCast(ctx, e, t, w, h, e.launch, end);
+      if (t >= impactTime(e.id) && !e.hit && !selfCasts.has(e.id) && !e.lane) {
+        e.hit = true;
+        target.animate(
+          [{ filter: "brightness(1.6)" }, { filter: "brightness(1)" }],
+          145 / e.speed,
+        );
+      }
+      continue;
+    }
+    const p = Math.min(1, t / 0.4);
     const curve = 0.12 + e.lane * 0.12;
     const x = w * (start + (end - start) * p),
       y = h * (0.56 - curve * Math.sin(p * Math.PI));
@@ -389,62 +404,13 @@ function renderFX() {
       ctx.restore();
       continue;
     }
-    if (
-      (rev && [1, 2, 4, 6, 9].includes(b.k)) ||
-      (weapon(e.id) && !ranged(e.id))
-    ) {
+    if (rev && [1, 2, 4, 6, 9].includes(b.k)) {
       fragments(ctx, w * end, h * 0.56, h, t, e.color, -1, e.angle);
       blade(ctx, w, h, t, rev, e.color, end);
       ctx.restore();
       continue;
     }
-    if (lightning && t < 0.6) {
-      ctx.strokeStyle = e.color;
-      ctx.shadowColor = e.color;
-      ctx.shadowBlur = 14;
-      for (let k = 0; k < 3; k++) {
-        ctx.globalAlpha = (1 - t / 0.6) * (1 - k * 0.28);
-        ctx.lineWidth = k === 0 ? 3 : 1;
-        ctx.beginPath();
-        ctx.moveTo(w * start, h * 0.54);
-        for (let j = 1; j <= 28; j++)
-          ctx.lineTo(
-            w * (start + ((end - start) * j) / 28),
-            h * 0.55 +
-              (j === 28
-                ? 0
-                : Math.sin(e.angle + j * 83 + k * 3 + Math.floor(t * 18)) *
-                  h *
-                  0.045),
-          );
-        ctx.stroke();
-      }
-    } else if (p < 1 && ranged(e.id)) {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(
-        Math.atan2(
-          -0.12 * Math.PI * h * Math.cos(Math.PI * p),
-          w * (end - start),
-        ),
-      );
-      const shaft = Math.min(70, w * 0.094);
-      const tail = ctx.createLinearGradient(-shaft * 2, 0, 0, 0);
-      tail.addColorStop(0, e.color + "00");
-      tail.addColorStop(1, e.color);
-      ctx.fillStyle = tail;
-      ctx.shadowBlur = 9;
-      ctx.shadowColor = e.color;
-      ctx.fillRect(-shaft * 2, -1.6, shaft * 2, 3.2);
-      ctx.fillStyle = "#ffffe3";
-      ctx.fillRect(-shaft, -1, shaft, 2);
-      ctx.beginPath();
-      ctx.moveTo(8, 0);
-      ctx.lineTo(-6, 4);
-      ctx.lineTo(-6, -4);
-      ctx.fill();
-      ctx.restore();
-    } else if (p < 1) {
+    if (p < 1) {
       for (let j = 20; j >= 0; j--) {
         const f = Math.max(0, p - j * 0.013);
         glow(
@@ -458,7 +424,7 @@ function renderFX() {
       glow(x, y, 27, 0.63);
     }
     if (p === 1) {
-      const a = (t - (lightning ? 0.14 : 0.4)) / (lightning ? 0.86 : 0.6);
+      const a = (t - 0.4) / 0.6;
       if (!e.hit) {
         e.hit = true;
         $(rev ? "#hero .actor" : "#monster .actor").animate(

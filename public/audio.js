@@ -227,13 +227,13 @@ function spellSound(id) {
   const slash = enemy
     ? [1, 2, 4, 6, 9].includes(b.k)
     : weapon(id) && !ranged(id);
-  const flight =
-    scale * (slash ? 0.077 : [12, 31].includes(id) ? 0.104 : 0.296);
+  const flight = scale * (enemy && slash ? 0.077 : 0.74 * impactTime(id));
   if (id < -1) {
     transient(id === -2 ? 2340 : 940, 570, 0.85, 0.17, -0.43, 0, 0.052, 4);
     transient(440, 1650, 0.69, 0.14, -0.43, 0.05, 0.145, 2);
     return;
   }
+  if (selfCasts.has(id)) return;
   const type = enemy ? -1 : school(id);
   transient(
     slash ? 3000 : type === 1 ? 3900 : 960,
