@@ -55,6 +55,7 @@ function save() {
     localStorage[s.sky ? "rvVoyage" : s.daily ? "rvDay" : "runosvet"] =
       JSON.stringify(s);
     localStorage.effects = +sound;
+    if (!running) cloudQueue();
   } catch {}
 }
 const fx = newSFX;
@@ -843,7 +844,12 @@ function start({ confirmed = false } = {}) {
   draw();
   undo = null;
   window.scrollTo(0, 0);
-  if (!s.daily) s.trailRun ??= crypto.randomUUID();
+  if (!s.daily)
+    s.trailRun ??=
+      crypto.randomUUID?.() ??
+      Array.from(crypto.getRandomValues(new Uint8Array(18)), (n) =>
+        n.toString(16).padStart(2, "0"),
+      ).join("");
   replayInput = s.daily || s.sky ? null : { game: structuredClone(s) };
   running = true;
   updateCalling();
@@ -1654,8 +1660,11 @@ function transfer() {
   area.onclick = () => area.select();
   dialog.insertAdjacentHTML(
     "beforeend",
-    btn("copy", "Скопировать") + btn("load", "Загрузить", "gold"),
+    btn("copy", "Скопировать") +
+      btn("load", "Загрузить", "gold") +
+      btn("gameSync", "Облачный профиль"),
   );
+  $("#gameSync").onclick = () => cloudPanel();
   $("#copy").onclick = async () => {
     area.select();
     try {

@@ -162,6 +162,7 @@ function teach(j, h) {
     if (ok)
       try {
         localStorage.rvSchool = honours() | (1 << (j * 3 + h));
+        if (typeof cloudQueue === "function") cloudQueue();
       } catch {
         toast("Не удалось сохранить награду");
       }

@@ -83,6 +83,7 @@ function cityRead() {
 function cityWrite(c) {
   try {
     localStorage.rvCity = JSON.stringify(c);
+    if (typeof cloudQueue === "function") cloudQueue();
     return true;
   } catch {
     toast("Город не сохранён. Проверьте свободное место.");

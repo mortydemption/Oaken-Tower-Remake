@@ -1,6 +1,6 @@
 const shellHash =
-  "604558c73799e51f8536c96c124c3a0b8050e4f849bd87e8090c83908dc3d57a";
-const version = "runosvet-v26-" + shellHash.slice(0, 12);
+  "b29e0454e7b31d7004fcde738eb8b7414aa76f2e7f505966a494bda147d9f2f4";
+const version = "runosvet-v27-" + shellHash.slice(0, 12);
 const files = [
   "./",
   "index.html",
@@ -32,6 +32,8 @@ const files = [
   "siege.css",
   "weekly.js",
   "weekly.css",
+  "sync.js",
+  "sync.css",
   "ui.js",
   "interface.js",
   "interface.css",
@@ -139,6 +141,7 @@ self.addEventListener("activate", (e) =>
 self.addEventListener("fetch", (e) => {
   if (
     e.request.method === "GET" &&
+    !new URL(e.request.url).pathname.startsWith("/api/") &&
     new URL(e.request.url).origin === location.origin
   )
     e.respondWith(

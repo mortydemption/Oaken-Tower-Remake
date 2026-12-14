@@ -95,10 +95,15 @@ function historyModal() {
         btn("designs", "Книга сборок") +
         btn("backup", "Копия профиля") +
         btn("weekly", "Вызов недели") +
+        btn(
+          "cloud",
+          cloudState()?.conflict ? "Облако · выбор" : "Облачный профиль",
+        ) +
         "</div>",
     );
   $("#designs").onclick = designList;
   $("#backup").onclick = vault;
+  $("#cloud").onclick = () => cloudPanel();
   $("#weekly").onclick = () => weekly();
   dialog.querySelectorAll(".record").forEach((el, i) => {
     el.tabIndex = 0;

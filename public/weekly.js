@@ -312,6 +312,7 @@ function weekly(w = weekBoard(weekAt())) {
               ),
             ].slice(0, 2000),
           );
+          if (typeof cloudQueue === "function") cloudQueue();
           best = code;
         } catch {
           toast("Не удалось записать рекорд");

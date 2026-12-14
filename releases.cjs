@@ -311,6 +311,132 @@ cases[26] = async (p, tap) => {
   assert(await p.evaluate(() => dialog.scrollWidth <= dialog.clientWidth + 2));
 };
 
+cases[27] = async (p, tap) => {
+  const live = !!process.env.LIVE_SYNC;
+  let row = null,
+    offline = false;
+  async function intercept(page) {
+    if (!live)
+      await page.route("**/api/profile", async (route) => {
+        if (offline) return route.abort();
+        const req = route.request(),
+          q = req.postDataJSON(),
+          auth = req.headers().authorization;
+        assert.match(auth, /^Bearer [a-f0-9]{64}$/);
+        assert(!JSON.stringify(q).includes("runosvet"));
+        const reply = (status, json = {}) => route.fulfill({ status, json });
+        if (q.op === "read")
+          return row && auth === row.auth ? reply(200, row) : reply(404);
+        if (row ? row.tag !== q.tag : q.op !== "create") return reply(409);
+        row =
+          q.op === "delete"
+            ? null
+            : { box: q.box, tag: "v" + q.rev, rev: q.rev, auth };
+        return reply(200, row || {});
+      });
+    page.on("response", (r) => {
+      if (r.url().endsWith("/api/profile") && r.status() !== 200)
+        console.log("cloud", r.status());
+    });
+  }
+  const other = await p
+    .context()
+    .browser()
+    .newPage({
+      viewport: { width: 932, height: 380 },
+      hasTouch: true,
+      isMobile: true,
+      serviceWorkers: "block",
+    });
+  other.setDefaultTimeout(15000);
+  p.setDefaultTimeout(20000);
+  await intercept(p);
+  await intercept(other);
+  let key;
+  try {
+    await p.evaluate(() => {
+      const c = cityStart();
+      c.stock[0] = 88;
+      cityWrite(c);
+    });
+    await tap("#history");
+    await tap("#cloud");
+    await tap("#syncCreate");
+    await p.waitForSelector("#syncKey");
+    key = await p.evaluate(() => cloudState().key);
+    assert(
+      await p.evaluate(
+        () => !JSON.stringify(profileRead()).includes(cloudState().key),
+      ),
+    );
+    await other.goto(p.url());
+    await other.tap("#history");
+    await other.tap("#cloud");
+    await other.fill("#pairKey", key);
+    await other.tap("#syncJoin");
+    await other.waitForSelector("#useThere");
+    await Promise.all([other.waitForEvent("load"), other.tap("#useThere")]);
+    assert.equal(await other.evaluate(() => cityRead().stock[0]), 88);
+    if (!live) offline = true;
+    await p.evaluate(async () => {
+      const c = cityRead();
+      c.stock[0] = 25;
+      cityWrite(c);
+      await cloudRun();
+    });
+    if (!live) {
+      assert(await p.evaluate(() => cloudState().changed > 0));
+      offline = false;
+      await p.evaluate(() => cloudRun("auto", true));
+    }
+    assert.equal(await p.evaluate(() => cloudState().rev), 2);
+    await other.evaluate(async () => {
+      const c = cityRead();
+      c.stock[0] = 61;
+      cityWrite(c);
+      await cloudRun("manual");
+    });
+    await other.waitForSelector("#useHere");
+    await other.tap("#useHere");
+    await other.waitForSelector("#syncCheck");
+    assert.deepEqual(
+      await other.evaluate(() => [
+        cityRead().stock[0],
+        storage("rvRollback", {}).data.rvCity.stock[0],
+        cloudState().rev,
+      ]),
+      [61, 25, 3],
+    );
+    await p.evaluate(() => cloudRun("manual"));
+    await p.waitForSelector("#useThere");
+    await Promise.all([p.waitForEvent("load"), tap("#useThere")]);
+    assert.deepEqual(
+      await p.evaluate(() => [
+        cityRead().stock[0],
+        storage("rvRollback", {}).data.rvCity.stock[0],
+      ]),
+      [61, 25],
+    );
+    await tap("#history");
+    await tap("#cloud");
+    await tap("#syncDelete");
+    await p.getByText("Удалить навсегда", { exact: true }).click();
+    await p.waitForSelector("#syncCreate");
+    assert.equal(await p.evaluate(() => cloudState()), null);
+    key = null;
+    if (!live) assert.equal(row, null);
+  } finally {
+    if (live && key)
+      await p
+        .evaluate(async (key) => {
+          const r = await cloudRequest({ key }, "read");
+          await cloudRequest({ key, tag: r.tag }, "delete");
+        }, key)
+        .catch(() => console.log("Check test cleanup"));
+    await other.close();
+  }
+};
+
 (async () => {
   const browser = await (process.env.WEBKIT ? webkit : chromium).launch();
   try {
@@ -318,6 +444,7 @@ cases[26] = async (p, tap) => {
       if (+key > version || (process.env.ONLY && +key !== version)) continue;
       const p = await browser.newPage({
         viewport: { width: 430, height: 739 },
+        serviceWorkers: "block",
         hasTouch: true,
         isMobile: true,
         reducedMotion: "reduce",

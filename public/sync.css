@@ -1,0 +1,21 @@
+.cloud input {
+  font: 16px monospace;
+  color: #ffefc3;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #957453;
+  background: #0a1521;
+  padding: 10px;
+}
+.cloud button {
+  width: 100%;
+  margin: 5px 0;
+}
+.cloud .outcome {
+  margin: 12px 0;
+}
+.cloud #syncNote:not(:empty) {
+  padding: 10px;
+  background: #13383b;
+  color: #c3fce6;
+}

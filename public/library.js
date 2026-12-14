@@ -263,6 +263,7 @@ function designBook() {
 function saveDesigns(a) {
   try {
     localStorage.rvDesigns = JSON.stringify(a);
+    if (typeof cloudQueue === "function") cloudQueue();
     if (!$("#game").hidden && !running && s.stage === "shop") draw();
     return true;
   } catch {
