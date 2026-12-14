@@ -1531,7 +1531,9 @@ function codex() {
   const won = wonRunes();
   modal(
     "Книга предметов",
-    "<p>В победных сборках — " +
+    '<button data-academy="0">Школы мастеров · ' +
+      countBits(honours()) +
+      " / 12</button><p>В победных сборках — " +
       won.size +
       " из " +
       items.length +
@@ -1610,6 +1612,11 @@ function codex() {
                   [1, 2, 3]
                     .map((l) => "<p>" + roman[l] + " · " + desc(l) + "</p>")
                     .join("")) +
+              (syllabi.some((r) => r[0] === id)
+                ? '<button data-academy="' +
+                  syllabi.findIndex((r) => r[0] === id) +
+                  '">Уроки оружия</button>'
+                : "") +
               previewButton(id) +
               "</details>"
             );

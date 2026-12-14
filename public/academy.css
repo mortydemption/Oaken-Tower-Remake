@@ -1,0 +1,43 @@
+.academyNav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.academyNav button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+}
+.academyNav .item {
+  height: 49px;
+  width: 49px;
+}
+.academyNav small {
+  margin-bottom: 0;
+  font-size: 12px;
+}
+#academy .schoolCard {
+  min-height: 58px;
+  justify-content: start;
+  gap: 12px;
+  padding-inline: 14px;
+}
+#academy .honour {
+  color: #ffe8aa;
+  border-color: #dfb366;
+  box-shadow: inset 0 0 13px #ffbc4530;
+  background: linear-gradient(110deg, #52432c, #152d35);
+}
+#academy .outcome {
+  margin: 12px auto;
+}
+.chargeTrail {
+  max-height: 210px;
+  overflow: auto;
+  background: #08191f;
+  border-left: 2px solid #63897c;
+  padding: 5px 12px;
+}
+.chargeTrail .award {
+  color: #ffdda0;
+}

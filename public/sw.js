@@ -1,6 +1,6 @@
 const shellHash =
-  "5ffb3bed8a33bc6c668a26db3a01f2238050bd3086cdbe516d34443b96359a51";
-const version = "runosvet-v22-" + shellHash.slice(0, 12);
+  "5ee7dd9785112fc199d9258fc78435dc9b49aaded60abcf006b1e110fa54f95a";
+const version = "runosvet-v23-" + shellHash.slice(0, 12);
 const files = [
   "./",
   "index.html",
@@ -24,6 +24,8 @@ const files = [
   "replay.css",
   "library.js",
   "library.css",
+  "academy.js",
+  "academy.css",
   "ui.js",
   "interface.js",
   "interface.css",

@@ -41,6 +41,8 @@ function trial(game) {
         attack: !!e.attack,
         blocked: e.absorb || 0,
         gift: !!e.gift,
+        charge: state.gift?.charge,
+        fired: e.fired.map(({ i, id }) => ({ i, id })),
       });
     }
   }

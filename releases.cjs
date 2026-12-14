@@ -103,6 +103,35 @@ cases[22] = async (p, tap) => {
   }
 };
 
+cases[23] = async (p, tap) => {
+  await tap("#archive");
+  await tap("[data-academy]");
+  await tap('[data-lesson="0"]');
+  const rows = await p.evaluate(() =>
+    syllabi.flatMap((_, j) =>
+      heroes.map((_, h) => {
+        const initial = gradeLesson(j, lessonGame(j, h)).ok,
+          win = [];
+        for (let x = 0; x < 7; x++)
+          for (let y = x + 1; y < 8; y++) {
+            const g = lessonGame(j, h);
+            [g.slots[x], g.slots[y]] = [g.slots[y], g.slots[x]];
+            if (gradeLesson(j, g).ok) win.push([x, y]);
+          }
+        return { initial, win };
+      }),
+    ),
+  );
+  assert(
+    rows.length === 12 && rows.every((x) => !x.initial && x.win.length >= 2),
+  );
+  for (const i of rows[0].win[0]) await tap('[data-tile="' + i + '"]');
+  await tap("#testLesson");
+  assert(await p.evaluate(() => honours() === 1));
+  await tap("#allLessons");
+  assert(await p.isVisible(".honour"));
+};
+
 (async () => {
   const browser = await (process.env.WEBKIT ? webkit : chromium).launch();
   try {
