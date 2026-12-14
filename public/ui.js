@@ -132,6 +132,16 @@ function hideTip() {
 }
 hideTip();
 window.addEventListener("resize", hideTip);
+// WebKit may synthesize mouseenter under a dismissed touch dialog.
+let touchPoint;
+document.addEventListener(
+  "pointerdown",
+  (e) => {
+    touchPoint = e.pointerType === "touch" ? [e.clientX, e.clientY] : null;
+    if (touchPoint) hideTip();
+  },
+  true,
+);
 function hint(el, content, link) {
   function show() {
     if (dialog.open || (running && el.id === "monster")) return;
@@ -154,7 +164,13 @@ function hint(el, content, link) {
   }
   el.reposition = show;
   el.onpointerenter = (e) => {
-    if (e.pointerType !== "touch") show();
+    if (e.pointerType === "touch") return;
+    if (
+      touchPoint &&
+      Math.hypot(e.clientX - touchPoint[0], e.clientY - touchPoint[1]) < 6
+    )
+      return;
+    show();
   };
   el.onpointerleave = () => {
     if (anchor === el) hideTip();

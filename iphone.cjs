@@ -79,6 +79,8 @@ const { webkit, devices } = require("playwright"),
           },
           { top, side, bottom, keys },
         );
+        if (stage === "prep" && (await page.isVisible("#tip")))
+          issues.push(["unexpected hover", width, height]);
         if (fail.length) issues.push([stage, width, height, fail]);
         if (process.env.SHOTS)
           await page.screenshot({
@@ -122,6 +124,7 @@ const { webkit, devices } = require("playwright"),
       ".slot",
       "#plansButton",
     ]);
+    assert.equal(await page.isVisible("#tip"), false);
     await tap("#help");
     await inspect("help", ["#close", '[data-section="3"]']);
     await tap("#close");

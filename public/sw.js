@@ -1,5 +1,5 @@
 const shellHash =
-  "f64ccd8d7f6e2942e5ceb225cc480aaa25a37a6afa0848c32ad6cff00d4cf793";
+  "2cb7f001bb18e29bc9348a2043aa5ae6c112c925f41570bef36b8a1efe006cce";
 const version = "runosvet-v20-" + shellHash.slice(0, 12);
 const files = [
   "./",
