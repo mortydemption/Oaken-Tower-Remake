@@ -579,53 +579,16 @@ header .wrap {
   height: 100%;
   z-index: 2;
 }
-.float,
-.spark {
+.float {
   position: absolute;
   pointer-events: none;
   z-index: 3;
-}
-.float {
   bottom: 42%;
   font: 26px r;
   white-space: nowrap;
   text-shadow:
     0 1px 3px #000,
     1px 2px #000;
-  animation: rise 0.72s ease-out both;
-}
-@keyframes rise {
-  0% {
-    opacity: 0;
-    transform: scale(0.7);
-  }
-  25% {
-    opacity: 1;
-    transform: scale(1.1);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-75px);
-  }
-}
-.spark {
-  height: 3px;
-  width: 3px;
-  background: #ffe39e;
-  box-shadow: 0 0 6px #ff9129;
-  animation: drift 5s infinite;
-}
-@keyframes drift {
-  0%,
-  100% {
-    opacity: 0;
-  }
-  50% {
-    opacity: 0.9;
-  }
-  100% {
-    transform: translate(26px, -85px);
-  }
 }
 .ending #game {
   pointer-events: none;
@@ -880,7 +843,6 @@ textarea {
     animation: none !important;
     transition: none !important;
   }
-  .spark,
   .gold:after {
     display: none;
   }
@@ -931,7 +893,6 @@ button:disabled {
     opacity: 1;
   }
 }
-.paused .spark,
 .paused .actor,
 .paused .unit:after {
   animation-play-state: paused;
@@ -968,7 +929,7 @@ button:disabled {
   color: #c4d2d4;
   margin: 1px 0 5px;
 }
-.meter i {
+.meter div i {
   display: block;
   height: 2px;
   background: var(--c);
@@ -2740,5 +2701,390 @@ dialog.picker {
   }
   .anvil button {
     height: 50px;
+  }
+}
+#weather {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#arena {
+  background-color: #19252b;
+}
+#arena .actor {
+  filter: drop-shadow(0 3px 3px #180d0a80) drop-shadow(0 0 1px #f7deb68c);
+}
+#arena .unit:before {
+  filter: blur(4px);
+  background: radial-gradient(
+    ellipse,
+    #100b09 14%,
+    #20120994 58%,
+    transparent 75%
+  );
+}
+.combat #monster .hp:after {
+  transition: background 0.2s;
+}
+.combat #monster .stats:after {
+  content: "";
+  position: absolute;
+  top: calc(1.15em + 7px);
+  left: 6px;
+  width: calc(100% - 12px);
+  height: 3px;
+  transform: scaleX(var(--attack, 0));
+  transform-origin: left center;
+  background: #ffcd76;
+  box-shadow: 0 0 5px #feb545;
+  transition: transform 0.095s linear;
+}
+.combat #monster .danger .status span:last-child {
+  color: #ffe0ab;
+  background: #772a1bef;
+  box-shadow: 0 0 0 1px #ffa161;
+}
+.combat .readySoon {
+  box-shadow: inset 0 0 16px color-mix(in srgb, var(--c), transparent 65%);
+  border-color: var(--c);
+}
+.combat .readySoon .clock {
+  color: var(--c);
+}
+.combat .charge {
+  box-shadow: 0 0 9px var(--c);
+}
+.float {
+  left: 50%;
+  translate: -50% 0;
+  letter-spacing: 0.01em;
+  font-size: clamp(16px, 2vw, 26px);
+  animation: amount 0.87s ease-out both;
+  pointer-events: none;
+}
+.float[data-lane="1"],
+.float[data-lane="2"] {
+  font-size: clamp(13px, 1.4vw, 19px);
+}
+@keyframes amount {
+  0% {
+    opacity: 0;
+    transform: translateY(5px) scale(0.8);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(-5px) scale(1.07);
+  }
+  65% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-34px);
+  }
+}
+.paused .float {
+  animation-play-state: paused;
+}
+.paused #magic {
+  opacity: 0.6;
+}
+.travelling {
+  position: fixed;
+  pointer-events: none;
+  z-index: 99;
+  filter: drop-shadow(0 4px 7px #edbb6870);
+}
+.anvil.plan > div {
+  position: relative;
+  height: 57px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #567078;
+  border-radius: 6px;
+  color: #94a4a5;
+  background: #0f2028;
+}
+.anvil.plan .moved {
+  border-color: #efba65;
+  background: #392f24;
+}
+.plan .stamp {
+  position: absolute;
+  bottom: 1px;
+  right: 1px;
+  font-size: 14px;
+  width: 19px;
+  height: 19px;
+}
+.anvil.plan {
+  margin-bottom: 12px;
+}
+.planLink {
+  font: 14px r;
+  color: #ffdb91;
+  border-color: #ad945b;
+  background: #3f3326;
+  margin: 4px 0 11px;
+}
+#undo {
+  position: relative;
+}
+#undo:not([data-count="1"]):after {
+  content: attr(data-count);
+  position: absolute;
+  font: 10px r;
+  right: -5px;
+  top: -7px;
+  color: #ffefc8;
+  padding: 1px 4px;
+  border-radius: 10px;
+  background: #715337;
+}
+.subtle .float {
+  animation: quiet 0.7s both;
+}
+@keyframes quiet {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.subtle .charge,
+.subtle .hp i {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .float {
+    animation: quiet 0.7s both !important;
+  }
+}
+.combatReadout {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 1fr;
+  background: #0c1a20a3;
+  border: 1px solid #8e78585e;
+  border-radius: 6px;
+  margin: 6px 0 14px;
+  padding: 8px 0;
+  text-align: center;
+}
+.combatReadout span {
+  font: 12px r;
+  color: #d5dcdb;
+}
+.combatReadout span + span {
+  border-left: 1px solid #ab9d7944;
+}
+.combatReadout b {
+  display: block;
+  font: 21px/1.15 p;
+  color: #ffce93;
+}
+.combatReadout span:nth-child(2) b {
+  color: #cbdf9a;
+}
+.combatReadout span:last-child b {
+  color: #97d6ef;
+}
+#openLog {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  width: 100%;
+  padding: 4px 0 8px;
+  color: #ecd6a9;
+  font: 17px p;
+}
+#openLog:hover {
+  color: #fff8d7;
+}
+#events div,
+.recap > div {
+  display: flex;
+  gap: 10px;
+  border-bottom: 1px solid #ffffff1a;
+  padding: 8px 0;
+  font: 14px/1.45 r;
+  color: #dee7e9;
+}
+#events time,
+.recap time {
+  width: 45px;
+  flex: none;
+  color: #efce8a;
+  font-variant-numeric: tabular-nums;
+}
+.ledger {
+  gap: 10px;
+}
+.combat #meters {
+  gap: 7px;
+}
+.meter div i {
+  height: 3px;
+  border-radius: 1px;
+}
+.meter .item {
+  width: 37px;
+}
+.combat #log {
+  padding-top: 5px;
+}
+.combat #log div {
+  font-size: 13px;
+  line-height: 1.35;
+  padding: 6px;
+}
+@media (min-width: 961px) {
+  .combat #log {
+    height: 143px;
+    overflow: hidden;
+  }
+  .combat #log div {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: block;
+  }
+  .combat #log small {
+    display: inline-block;
+  }
+  .combat #shop {
+    min-width: 0;
+  }
+  .ledger,
+  #meters,
+  .ledger > div {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.upgradeFlag,
+.linkFlag {
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  border: 1px solid #cfb378;
+  border-radius: 4px;
+  padding: 1px 5px;
+  background: #15584a;
+  color: #faffea;
+  font: 11px r;
+}
+.upgradeFlag {
+  background: #53386e;
+  color: #fff3d2;
+}
+@media (min-width: 961px) {
+  .combat #shop {
+    height: calc(100svh - 104px);
+    min-height: 530px;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+  .combat #arena {
+    height: clamp(229px, 36vh, 560px);
+  }
+  .combat #expedition {
+    min-height: calc(100svh - 104px);
+  }
+}
+@media (min-width: 961px) and (max-height: 820px) {
+  .combat #expedition,
+  .combat #shop {
+    min-height: max(540px, calc(100svh - 75px));
+  }
+  .combat #shop {
+    padding: 12px;
+  }
+  .combat #shop .bar {
+    margin-bottom: 6px;
+  }
+  .combat .combatReadout {
+    padding: 4px 0;
+    margin-bottom: 9px;
+  }
+  .combat #meters {
+    gap: 5px;
+  }
+  .combat .meter div {
+    font-size: 14px;
+  }
+  .combat .meter small {
+    font-size: 12px;
+  }
+  .combat .meter .item {
+    width: 34px;
+  }
+  .combat #log {
+    height: 116px;
+  }
+}
+@media (min-width: 961px) and (max-height: 740px) {
+  .combat #arena {
+    min-height: 210px;
+    height: 30svh;
+  }
+  .combat .slot,
+  .combat .socket {
+    height: 71px;
+  }
+  .combat #log {
+    height: 82px;
+  }
+}
+@media (max-width: 500px) {
+  .linkFlag,
+  .upgradeFlag {
+    font-size: 10px;
+    padding: 1px 3px;
+  }
+}
+.glint {
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 3px;
+  height: 3px;
+  border-radius: 100%;
+  background: #fff6c7;
+  box-shadow: 0 0 6px 1px var(--c, #ffc65d);
+  z-index: 4;
+  opacity: 0;
+}
+.hp em {
+  display: block;
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #ffeeab;
+  transition: width 0.45s ease-out 0.13s;
+}
+body:not(.combat) .hp em,
+.subtle .hp em {
+  display: none;
+}
+body:not(.subtle) .trophy .item {
+  animation: prize 0.54s cubic-bezier(0.23, 0.8, 0.21, 1.24) both;
+}
+@keyframes prize {
+  from {
+    transform: translateY(11px) scale(0.6) rotate(-8deg);
+    opacity: 0.2;
+  }
+  to {
+    transform: none;
+    opacity: 1;
   }
 }

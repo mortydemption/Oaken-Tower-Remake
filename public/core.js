@@ -605,6 +605,7 @@ function tick(s, b) {
     const sunder =
       id === 33 ? Math.min(damage, Math.max(0, b.armor - hit - damage)) : 0;
     hit += damage + sunder;
+    gear.dealt = damage + sunder;
     totals[i].damage += damage + sunder;
   }
   const burn =

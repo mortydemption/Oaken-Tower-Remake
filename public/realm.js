@@ -109,6 +109,7 @@ function goHome() {
   homeParticles();
 }
 function playMode(game) {
+  fightLog = [];
   $("#home").hidden = true;
   $("#game").hidden = false;
   sel = -1;
@@ -195,7 +196,7 @@ function drawChapter() {
   pose(true);
 }
 function homeParticles() {
-  if (reduce.matches) return;
+  if (subtle()) return;
   const c = $("#embers"),
     g = c.getContext("2d");
   const particles = Array.from({ length: 110 }, () => ({
@@ -268,25 +269,26 @@ function enableMoves() {
   });
 }
 function takeSnapshot() {
-  undo = JSON.stringify(s);
+  undo = [...(undo || []).slice(-11), JSON.stringify(s)];
 }
 function undoTrade() {
   if (!undo || running) return;
-  s = JSON.parse(undo);
-  undo = null;
+  s = JSON.parse(undo.pop());
+  if (!undo.length) undo = null;
   sel = -1;
   draw();
 }
 // The combat clock is deterministic. Visuals interpolate independently between ticks.
 const effects = [];
 let animating = false;
-function castFX(id) {
+function castFX(id, lane = 0) {
   spellSound(id);
-  if (reduce.matches) return;
+  if (subtle()) return;
   const reverse = id === -1;
   effects.push({
     id,
-    at: performance.now(),
+    at: sceneNow(),
+    lane,
     speed: Math.sqrt(s.speed),
     color: reverse
       ? "#ff5e28"
@@ -302,7 +304,12 @@ function castFX(id) {
     requestAnimationFrame(renderFX);
   }
 }
-function renderFX(time) {
+function renderFX() {
+  if (stillAt) {
+    animating = false;
+    return;
+  }
+  const time = sceneNow();
   const canvas = $("#magic"),
     ctx = canvas.getContext("2d");
   const w = canvas.clientWidth,
@@ -328,11 +335,14 @@ function renderFX(time) {
     }
     const rev = e.id === -1,
       lightning = [12, 31].includes(e.id);
-    const end = rev ? 0.22 : 0.78,
+    const target = rev ? $("#hero .actor") : $("#monster .actor");
+    const shift = ((parseFloat(target.style.left) || 50) - 50) * 0.0028;
+    const end = (rev ? 0.22 : 0.78) + shift,
       start = rev ? 0.72 : Math.min(0.48, 0.22 + (0.23 * h) / w);
     const p = Math.min(1, t / (lightning ? 0.14 : 0.4));
+    const curve = 0.12 + e.lane * 0.12;
     const x = w * (start + (end - start) * p),
-      y = h * (0.56 - 0.12 * Math.sin(p * Math.PI));
+      y = h * (0.56 - curve * Math.sin(p * Math.PI));
     ctx.save();
     ctx.lineCap = "round";
     function glow(x, y, r, alpha) {
@@ -343,6 +353,19 @@ function renderFX(time) {
       ctx.globalAlpha = alpha;
       ctx.fillStyle = gradient;
       ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+    }
+    if (e.id === -3) {
+      for (let j = 0; j < 13; j++) {
+        const a = e.angle + j * 2.4 + t;
+        glow(
+          w * 0.22 + Math.cos(a) * h * 0.16,
+          h * (0.83 - 0.5 * t - 0.05 * Math.sin(a)),
+          6 + (j % 5),
+          Math.sin(Math.PI * t) * 0.74,
+        );
+      }
+      ctx.restore();
+      continue;
     }
     if (e.id < -1) {
       ctx.translate(0.22 * w, 0.57 * h);
@@ -370,7 +393,8 @@ function renderFX(time) {
       (rev && [1, 2, 4, 6, 9].includes(b.k)) ||
       (weapon(e.id) && !ranged(e.id))
     ) {
-      blade(ctx, w, h, t, rev, e.color);
+      fragments(ctx, w * end, h * 0.56, h, t, e.color, -1, e.angle);
+      blade(ctx, w, h, t, rev, e.color, end);
       ctx.restore();
       continue;
     }
@@ -425,13 +449,13 @@ function renderFX(time) {
         const f = Math.max(0, p - j * 0.013);
         glow(
           w * (start + (end - start) * f),
-          h * (0.56 - 0.12 * Math.sin(f * Math.PI)) +
+          h * (0.56 - curve * Math.sin(f * Math.PI)) +
             Math.sin(j * 4 + t * 10) * j * 0.35,
           3 + (20 - j) * 0.62,
           0.75,
         );
       }
-      glow(x, y, 38, 0.78);
+      glow(x, y, 27, 0.63);
     }
     if (p === 1) {
       const a = (t - (lightning ? 0.14 : 0.4)) / (lightning ? 0.86 : 0.6);
@@ -443,12 +467,13 @@ function renderFX(time) {
         );
       }
       glow(x, y, Math.max(1, h * 0.28 * (1 - a)), Math.max(0, 0.95 - a));
+      fragments(ctx, x, y, h, a, e.color, school(e.id), e.angle);
       ctx.translate(x, y);
       ctx.rotate(e.angle);
       ctx.strokeStyle = e.color;
       ctx.lineWidth = 1.5;
-      for (let j = 0; j < 32; j++) {
-        ctx.rotate(pi / 32);
+      for (let j = 0; j < 16; j++) {
+        ctx.rotate(pi / 16);
         const r = (1 - (1 - a) ** 3) * (18 + (j % 7) * 12);
         ctx.globalAlpha = Math.max(0, 1 - a);
         ctx.beginPath();
@@ -494,9 +519,9 @@ function replaceOffer(i) {
     dialog.append(el);
   });
 }
-function animateBuy(source, i) {
-  if (reduce.matches) return;
-  const target = $("#slots").children[i],
+function animateBuy(source, i, relic = false, upgrade = false) {
+  if (subtle()) return;
+  const target = $(relic ? "#artifacts" : "#slots").children[i],
     rect = target.getBoundingClientRect();
   const ghost = target.querySelector(".item").cloneNode();
   ghost.classList.add("transfer");
@@ -519,7 +544,9 @@ function animateBuy(source, i) {
     { duration: 410, easing: "ease-out" },
   ).onfinish = () => {
     ghost.remove();
-    pulse(i);
+    if (!target.isConnected) return;
+    revealItem(target, upgrade);
+    if (!relic) pulse(i);
   };
 }
 function combatTotals() {
@@ -542,6 +569,11 @@ function combatTotals() {
     .join("");
 }
 function updateMeters() {
+  const total = b.totals.reduce((n, t) => n + t.damage, b.dot);
+  $("#outputTotal").textContent = total;
+  $("#guardTotal").textContent = b.totals.reduce((n, t) => n + t.guard, 0);
+  $("#effectTotal").textContent = b.dot;
+
   const high = Math.max(1, ...b.totals.map((t) => t.damage + t.guard + t.heal));
   b.totals.forEach((t, i) => {
     if (!s.slots[i]) return;
@@ -553,6 +585,20 @@ function updateMeters() {
       ]
         .filter(Boolean)
         .join(" · ") || t.casts + " сраб.";
+    const meter = $("#meter" + i),
+      sum = Math.max(1, t.damage + t.guard + t.heal);
+    const orange = (100 * t.damage) / sum,
+      blue = (100 * (t.damage + t.guard)) / sum;
+    meter.style.background =
+      "linear-gradient(90deg,#f5ab69 " +
+      orange +
+      "%,#7fcdf4 " +
+      orange +
+      "% " +
+      blue +
+      "%,#91dead " +
+      blue +
+      "%)";
     $("#meter" + i).style.width =
       ((t.damage + t.guard + t.heal) / high) * 100 + "%";
   });
@@ -561,9 +607,10 @@ function setupLedger() {
   $("#shop").innerHTML =
     '<div class="bar"><h2>Ход боя</h2><span id="turn">До конца ' +
     b.deadline / 10 +
-    ' с</span></div><section class="ledger"><div id="meters">' +
+    ' с</span></div><div class="combatReadout"><span>Урон<b id="outputTotal">0</b></span><span>Из него яд и огонь<b id="effectTotal">0</b></span><span>Щит<b id="guardTotal">0</b></span></div><section class="ledger"><div id="meters">' +
     combatTotals() +
-    '</div><div id="log"></div></section>';
+    '</div><div><button id="openLog">Журнал боя <span>↗</span></button><div id="log"></div></div></section>';
+  $("#openLog").onclick = reviewFight;
   updateMeters();
 }
 function alignmentInfo(k) {

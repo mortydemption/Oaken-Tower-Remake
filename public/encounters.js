@@ -176,8 +176,18 @@ function browsePaths(initial = -1, subject = -1) {
     $("#pathRows").innerHTML =
       rows
         .filter((r) => mode < 0 || r.mode === mode)
-        .map((r) => pathCard(r.k, r.mode === 0))
+        .map(
+          (r) =>
+            pathCard(r.k, r.mode === 0) +
+            (r.mode === 1 && !running
+              ? '<button class="planLink" data-arrange="' +
+                r.k +
+                '">Показать расстановку</button>'
+              : ""),
+        )
         .join("") || "<p>Здесь пока нет связок.</p>";
+    for (const button of $("#pathRows").querySelectorAll("[data-arrange]"))
+      button.onclick = () => previewArrangement(+button.dataset.arrange);
   };
   render(initial);
 }

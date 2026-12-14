@@ -173,8 +173,8 @@ function motionTick() {
   }
   loopId = requestAnimationFrame(loop);
 }
-function blade(ctx, w, h, t, rev, color) {
-  const x = w * (rev ? 0.22 : 0.78),
+function blade(ctx, w, h, t, rev, color, end) {
+  const x = w * end,
     y = h * 0.57,
     r = Math.min(w * 0.17, h * 0.28);
   ctx.translate(x, y);

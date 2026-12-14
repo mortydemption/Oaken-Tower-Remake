@@ -292,11 +292,17 @@ function stats() {
     const el = $(enemy ? "#monster .stats" : "#hero .stats");
     if (!el.childElementCount)
       el.innerHTML =
-        '<b></b><div class="hp"><i></i><span></span></div><div class="status"></div>';
+        '<b></b><div class="hp"><em></em><i></i><span></span></div><div class="status"></div>';
     el.querySelector("b").textContent = enemy
       ? foes[b.k]
       : heroes[s.hero ?? 0].name;
-    el.querySelector("i").style.width = (100 * hp) / max + "%";
+    el.querySelector("em").style.width = el.querySelector("i").style.width =
+      (100 * hp) / max + "%";
+    el.style.setProperty("--hp", (100 * hp) / max + "%");
+    if (enemy) {
+      el.style.setProperty("--attack", Math.max(0, 1 - b.next / b.delay));
+      el.classList.toggle("danger", b.next <= 7);
+    }
     el.querySelector("span").textContent = hp + " / " + max;
     const effects = [];
     if (!enemy) $("#hero").classList.toggle("protected", shield > 0);
@@ -318,6 +324,7 @@ function stats() {
   }
 }
 function draw() {
+  clearStage();
   document.querySelectorAll(".float").forEach((el) => el.remove());
   hideTip();
   s = migrate(s);
@@ -476,7 +483,7 @@ function draw() {
               : row.includes(null)
                 ? "Купить"
                 : "Обмен";
-        return `<article class="type${category(n)}" style="--c:${hue(n)};--delay:${i * 45}ms"><button class="inspect" aria-label="Подробнее — ${name}"><span class="stone">${art(n)}</span><span class="copy"><strong>${name}</strong><small>${itemTag(n)} · ${cd ? sec(cd) + " с" : "Пассивно"}</small><span class="desc">${desc(l)}</span></span></button><button data-buy="${i}" class="purchase ${s.gold < price ? "poor" : ""}">${cost(price)}<span>${label}</span></button></article>`;
+        return `<article class="type${category(n)}" style="--c:${hue(n)};--delay:${i * 45}ms"><button class="inspect" aria-label="Подробнее — ${name}"><span class="stone">${art(n)}${shopBadge(n, x)}</span><span class="copy"><strong>${name}</strong><small>${itemTag(n)} · ${cd ? sec(cd) + " с" : "Пассивно"}</small><span class="desc">${desc(l)}</span></span></button><button data-buy="${i}" class="purchase ${s.gold < price ? "poor" : ""}">${cost(price)}<span>${label}</span></button></article>`;
       })
       .join(
         "",
@@ -485,7 +492,8 @@ function draw() {
   if (undo) {
     $("#undo").ariaLabel = "Отменить последнее действие";
     $("#undo").onclick = undoTrade;
-    hint($("#undo"), "Отменить последнее действие в лавке");
+    $("#undo").dataset.count = undo.length;
+    hint($("#undo"), "Отменить действие · Ctrl / ⌘ + Z");
   }
   enableMoves();
   $("#lock").ariaLabel = "Сохранить товары";
@@ -501,8 +509,17 @@ function draw() {
     const idx = row.findIndex((x) => x?.id === id),
       x = row[idx],
       pos = idx < 0 ? row.indexOf(null) : idx;
-    const detail = () =>
-      info(id, Math.min(3, (x?.l || 0) + 1), id >= 64 ? -1 : pos);
+    const detail = () => {
+      const plan = projectedLinks(id);
+      return (
+        info(id, Math.min(3, (x?.l || 0) + 1), id >= 64 ? -1 : pos) +
+        (plan.length
+          ? '<div class="plus">После покупки · ' +
+            plan.map((o) => o.title).join(", ") +
+            "</div>"
+          : "")
+      );
+    };
     hint(el, detail, () => {
       if (id >= 64) {
         $("#artifacts").children[pos]?.classList.add("linked");
@@ -520,16 +537,18 @@ function draw() {
       });
   });
   $("#lock").onclick = () => {
+    takeSnapshot();
     s.locked = !s.locked;
     toast(s.locked ? "Лавка сохранена на следующий раунд" : "Бронь снята");
     draw();
   };
   $("#reroll").onclick = () => {
     if (s.gold < 2) return toast("Нужно 2 монеты");
+    if (!s.daily) s.shopSeed ??= Math.floor(Math.random() * 4294967296);
     takeSnapshot();
     s.gold -= 2;
     s.locked = false;
-    s.shop = roll(s);
+    s.shop = rerollShop(s);
     fx();
     draw();
     $(".cards").classList.add("dealt");
@@ -617,11 +636,12 @@ function buy(i) {
     );
   if (before[school(id)] === 2 && !same)
     toast("Резонанс · " + schools[school(id)] + " · " + blessings[school(id)]);
-  if (id < 64)
-    animateBuy(
-      source,
-      row.findIndex((x) => x?.id === id),
-    );
+  animateBuy(
+    source,
+    row.findIndex((x) => x?.id === id),
+    id >= 64,
+    !!same,
+  );
 }
 
 function slot(i) {
@@ -634,10 +654,14 @@ function slot(i) {
     return;
   }
   if (sel >= 0) {
-    [s.slots[i], s.slots[sel]] = [s.slots[sel], s.slots[i]];
-    sel = -1;
-    draw();
-    pulse(i);
+    if (i === sel) {
+      sel = -1;
+      draw();
+      return;
+    }
+    const slots = s.slots.slice();
+    [slots[i], slots[sel]] = [slots[sel], slots[i]];
+    movePieces(slots);
     return;
   }
   if (!x) return toast("Выберите предмет в лавке");
@@ -661,7 +685,7 @@ function slot(i) {
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 function pulse(i) {
   const el = $("#slots").children[i];
-  if (reduce.matches || !el) return;
+  if (subtle() || !el) return;
   el.animate(
     [
       {
@@ -673,17 +697,19 @@ function pulse(i) {
     { duration: 420, easing: "ease-out" },
   );
 }
-function pop(side, label, color) {
+function pop(side, label, color, lane = 0) {
   if (!label) return;
+  const parent = $(side);
+  const prev = parent.querySelector('.float[data-lane="' + lane + '"]');
+  if (prev) prev.remove();
   const el = document.createElement("div");
   el.className = "float";
+  el.dataset.lane = lane;
   el.textContent = label;
   el.style.color = color;
-  const parent = $(side);
-  el.style.left =
-    (parent.querySelectorAll(".float").length % 2 ? 55 : 12) + "%";
+  el.style.bottom = 35 + lane * 10 + "%";
   parent.append(el);
-  setTimeout(() => el.remove(), 720);
+  el.onanimationend = () => el.remove();
 }
 function start({ confirmed = false } = {}) {
   if (!s.slots.some(Boolean)) return toast("Сначала купите предмет");
@@ -718,6 +744,7 @@ function start({ confirmed = false } = {}) {
     paused = !paused;
     $("#pause").textContent = paused ? "Дальше" : "Пауза";
     document.body.classList.toggle("paused", paused);
+    haltScene(paused);
     if (paused) clearInterval(timer);
     else {
       schedule();
@@ -739,11 +766,13 @@ function start({ confirmed = false } = {}) {
     (s.hunt != null ? hunts[s.hunt][0] + " · " : "") +
     traits[b.k] +
     ". Нажмите на предмет для паузы и подробностей.";
+  fightLog = [];
   setupLedger();
   log("Бой начался. " + foes[b.k] + " · " + traits[b.k] + ".");
   schedule();
 }
 function log(text) {
+  fightLog.push([b.turn, text]);
   let line = document.createElement("div");
   line.innerHTML = "<small>" + sec(b.turn) + " с</small>" + text;
   $("#log").prepend(line);
@@ -770,7 +799,8 @@ function step() {
       Math.max(0, 100 - (100 * remaining) / items[x.id][3]) + "%",
     );
     el.querySelector(".charge").style.transform =
-      "scaleX(" + (1 - remaining / items[x.id][3]) + ")";
+      "scaleX(" + Math.max(0, 1 - remaining / items[x.id][3]) + ")";
+    el.classList.toggle("readySoon", remaining <= 5);
   });
   if (fired.length || ret || poison || burn) {
     updateMeters();
@@ -792,13 +822,18 @@ function step() {
         .join(" · "),
     );
     if (hit) {
-      castFX(fired.find((x) => x.id !== 5)?.id ?? 0);
+      fired
+        .filter((x) => x.gear.dealt > 0)
+        .sort((x, y) => y.gear.dealt - x.gear.dealt)
+        .slice(0, s.speed === 4 ? 1 : 3)
+        .forEach((x, i) => castFX(x.id, [0, 1, -1][i]));
     }
     if (ret) {
       castFX(-1);
     }
-    if (guard || heal) castFX(guard ? -2 : -3);
-    if (guard && !reduce.matches)
+    if (guard) castFX(-2);
+    if (heal) castFX(-3);
+    if (guard && !subtle())
       $("#hero .actor").animate(
         [
           { filter: "drop-shadow(0 0 12px #70dfff) brightness(1.4)" },
@@ -815,12 +850,9 @@ function step() {
       );
     if (ret)
       pop("#hero", ret > absorb ? "−" + (ret - absorb) : "Блок", "#ffae97");
-    if (guard || heal)
-      pop(
-        "#hero",
-        guard ? "+" + guard + " щит" : "+" + heal,
-        guard ? "#a8e7ff" : "#aaffae",
-      );
+    if (guard) pop("#hero", "+" + guard + " щит", "#a8e7ff", 1);
+    if (heal) pop("#hero", "+" + heal + " зд.", "#aaffae", 2);
+    if (blocked) pop("#monster", "Блок " + blocked, "#a8e7ff", 1);
   }
   if (!b.hp || !b.enemy) {
     clearInterval(timer);
@@ -862,7 +894,7 @@ function step() {
       } catch {}
     }
     save();
-    if (reduce.matches) result();
+    if (subtle()) result();
     else {
       document.body.classList.add("ending");
       $("#game").inert = true;
@@ -925,7 +957,17 @@ function report() {
     r.shield +
     "</div>" +
     breakdown +
-    procReport(r)
+    procReport(r) +
+    (fightLog.length
+      ? '<details class="breakdown recap"><summary>Журнал боя</summary>' +
+        fightLog
+          .map(
+            ([at, body]) =>
+              "<div><time>" + sec(at) + "</time>" + body + "</div>",
+          )
+          .join("") +
+        "</details>"
+      : "")
   );
 }
 function reset(dismiss = false) {
@@ -1109,6 +1151,8 @@ $("#menu").onclick = () => {
       (s.perks.map((i) => perks[i].join(". ")).join(" ") || "пока нет") +
       "</p>",
     {
+      "Эффекты и управление": screenOptions,
+      ...(fightLog.length ? { "Журнал боя": reviewFight } : {}),
       "Резонанс школ": () => $(".schools").click(),
       "Книга предметов": codex,
       "Главное меню": goHome,
@@ -1128,19 +1172,6 @@ $("#menu").onclick = () => {
     },
   );
 };
-for (let i = 0; i < 24; i++) {
-  let a = document.createElement("i");
-  a.className = "spark";
-  a.style =
-    "left:" +
-    Math.random() * 100 +
-    "%;bottom:" +
-    Math.random() * 45 +
-    "%;animation-delay:-" +
-    Math.random() * 5 +
-    "s";
-  $("#arena").append(a);
-}
 $("#manual").onclick = () => $("#help").click();
 initRealm();
 if ("serviceWorker" in navigator && location.protocol !== "file:")

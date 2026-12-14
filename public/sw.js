@@ -1,4 +1,4 @@
-const version = "runosvet-v6";
+const version = "runosvet-v7";
 const files = [
   "./",
   "index.html",
@@ -13,6 +13,8 @@ const files = [
   "grove.mp3",
   "guild.js",
   "camp.js",
+  "workshop.js",
+  "scene.js",
   "paths.js",
   "encounters.js",
   "heirlooms.webp",
