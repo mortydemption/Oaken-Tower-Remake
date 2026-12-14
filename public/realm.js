@@ -122,6 +122,11 @@ function historyModal() {
       },
     );
   };
+  $("#libraryNav").insertAdjacentHTML(
+    "afterbegin",
+    btn("seaLink", "Море колоколов", "gold"),
+  );
+  $("#seaLink").onclick = seaHub;
   $("#cloud").onclick = () => cloudPanel();
   $("#weekly").onclick = () => weekly();
   dialog.querySelectorAll(".record").forEach((el, i) => {

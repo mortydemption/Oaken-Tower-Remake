@@ -524,6 +524,7 @@ function setup(s) {
     battle.max = battle.enemy = [, , , , , 1240, 950, 1100][s.challenge];
     battle.atk = 46;
   }
+  if (s.sea) seaSetup(s, battle);
   return battle;
 }
 function tick(s, b) {
@@ -839,6 +840,11 @@ function tick(s, b) {
       }
     }
     if (changes.length) phase = [phase, ...changes].filter(Boolean).join(" · ");
+  }
+  if (s.sea && b.enemy) {
+    const notes = [];
+    seaPulse(s, b, hit, notes);
+    if (notes.length) phase = [phase, ...notes].filter(Boolean).join(" · ");
   }
   b.next += slow - 1;
   if (!b.next && b.enemy) {

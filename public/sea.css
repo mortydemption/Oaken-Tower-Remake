@@ -1,0 +1,149 @@
+.voyage summary {
+  padding: 14px 0;
+  color: #ffd799;
+  cursor: pointer;
+}
+.voyage button {
+  width: 100%;
+  flex-direction: column;
+  min-width: 0;
+  height: auto;
+}
+.voyage button .item {
+  width: 36px;
+  height: 36px;
+}
+.voyage .trialGrid button:disabled {
+  opacity: 1;
+}
+.voyage .duo small {
+  font: 13px/1.25 r;
+}
+.voyage .seaNote {
+  min-height: 76px;
+  color: #ffe6b9;
+  padding: 9px;
+  background: #081824;
+}
+.seascape {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  height: 152px;
+  padding: 15px;
+  border: 1px solid #ad8953;
+  background:
+    linear-gradient(90deg, #021827cf, transparent),
+    url(ruins.webp) center 46% / cover;
+  border-radius: 8px;
+}
+.seascape strong {
+  font: 24px p;
+  color: #ffe5aa;
+  text-shadow: 0 2px 4px black;
+}
+.seascape small {
+  color: #fff7dc;
+}
+.seascape i {
+  position: absolute;
+  top: 30%;
+  right: 7%;
+  width: 58%;
+  height: 25%;
+  clip-path: polygon(100% 46%, 0 0, 0 100%);
+  background: linear-gradient(90deg, transparent, #ffe29a);
+  animation: beacon 7s ease-in-out infinite alternate;
+  transform-origin: right;
+}
+.seascape .wave {
+  position: absolute;
+  inset: 67% -20% 0;
+  background: repeating-linear-gradient(
+    178deg,
+    #155575bb 0px,
+    #11374fce 4px,
+    #5c979f98 5px,
+    #142938 7px
+  );
+  animation: swell 12s ease-in-out infinite alternate;
+}
+.skiff {
+  position: absolute;
+  bottom: 17%;
+  right: 25%;
+  font: 43px serif;
+  color: #eed19b;
+  animation: boat 4s ease-in-out infinite alternate;
+}
+.skiff:after {
+  content: "";
+  position: absolute;
+  inset: 90% -18px -8px;
+  background: #141c26;
+  border-top: 2px solid #e2b57e;
+  clip-path: polygon(0 0, 100% 0, 74% 100%, 20% 100%);
+}
+.seaMap {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin: 10px 0;
+  font: 13px r;
+}
+.seaMap span {
+  padding: 5px;
+  border-left: 2px solid #547e89;
+  background: #10212c;
+}
+.seaMap .here {
+  border-color: #efc97f;
+  color: #ffe6b9;
+  background: #573c25;
+}
+@keyframes beacon {
+  from {
+    transform: rotate(-13deg);
+  }
+  to {
+    transform: rotate(18deg);
+  }
+}
+@keyframes swell {
+  to {
+    transform: translateX(10%);
+  }
+}
+@keyframes boat {
+  to {
+    transform: rotate(-5deg) translate(11px, 5px);
+  }
+}
+@media (max-height: 520px) {
+  .seascape {
+    height: 95px;
+    padding: 7px;
+  }
+  .skiff {
+    font-size: 30px;
+  }
+  .voyage .trialGrid .item {
+    width: 26px;
+    height: 26px;
+  }
+  .voyage .seaNote {
+    min-height: 40px;
+    font-size: 13px;
+  }
+  .voyage .harbourShop {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .seascape * {
+    animation: none !important;
+  }
+}
+.subtle .seascape * {
+  animation: none !important;
+}

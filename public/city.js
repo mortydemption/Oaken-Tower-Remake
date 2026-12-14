@@ -789,6 +789,10 @@ function openCity(origin, land = null, initial = 0) {
       (circuit ? "Три пути · " : "Отправить · ") +
       (circuit ? (id % 3 === 0 ? 60 : 90) : trailLength(id) * 5) +
       " мин";
+    if (page === 5 && origin === "home" && !flags) {
+      panel.insertAdjacentHTML("afterbegin", btn("toSea", "Море колоколов"));
+      $("#toSea").onclick = seaHub;
+    }
     const nav = $("#townNav");
     const canRaise = c.lv.filter(
       (_, i) => !blocked(c, i) && affordable(c, buildCost(c, i)),

@@ -506,6 +506,50 @@ cases[28] = async (p, tap) => {
   );
 };
 
+cases[29] = async (p, tap) => {
+  await p.evaluate(() => {
+    const book = skyBook();
+    book.heroes[0] = 1;
+    localStorage.rvStars = JSON.stringify(book);
+  });
+  await tap("#history");
+  await tap("#seaLink");
+  await tap('[data-sail="0"]');
+  await tap('[data-pier="0"]');
+  await tap("#seaFight");
+  await tap("#finishSea");
+  await tap("#seaCargo");
+  await p.reload();
+  assert(
+    await p.evaluate(() => {
+      const a = seaStore();
+      validateProfile(profileRead());
+      return a.cargo && a.step === 1 && a.coins === 3;
+    }),
+  );
+  assert(
+    await p.evaluate(() => {
+      for (let h = 0; h < 3; h++)
+        for (let route = 1; route <= 2; route++) {
+          const a = seaNew(h, 42);
+          for (let i = 0; i < 4; i++) {
+            if (a.mode === "fork") seaChoose(a, route);
+            if (a.cargo) {
+              a.slots[0].l++;
+              a.cargo = false;
+            }
+            for (let j of [1, 0, 3, 2]) seaBuy(a, j);
+            const r = trial(seaGame(a));
+            if (!r.win) return false;
+            seaSettle(a, r);
+          }
+          if (a.mode !== "won") return false;
+        }
+      return true;
+    }),
+  );
+};
+
 (async () => {
   const browser = await (process.env.WEBKIT ? webkit : chromium).launch();
   try {
