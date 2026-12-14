@@ -76,6 +76,7 @@ function btn(id, text, cls = "") {
   return '<button id="' + id + '" class="' + cls + '">' + text + "</button>";
 }
 function modal(title, body, actions = {}, dismiss = true) {
+  hideTip();
   dialog.innerHTML =
     '<div class="line"><h2>' +
     title +
@@ -99,35 +100,129 @@ function modal(title, body, actions = {}, dismiss = true) {
   }
   dialog.showModal();
 }
+const tip = document.createElement("div");
+tip.id = "tip";
+tip.role = "tooltip";
+document.body.append(tip);
+const roman = ["", "I", "II", "III"];
+let anchor;
+function hideTip() {
+  document
+    .querySelectorAll(".linked")
+    .forEach((el) => el.classList.remove("linked"));
+  tip.hidden = true;
+  anchor?.removeAttribute("aria-describedby");
+  anchor = null;
+}
+hideTip();
+function hint(el, content, link) {
+  function show() {
+    if (dialog.open) return;
+    hideTip();
+    if (link) link();
+    anchor = el;
+    el.setAttribute("aria-describedby", "tip");
+    tip.innerHTML = typeof content === "function" ? content() : content;
+    tip.hidden = false;
+    const a = el.getBoundingClientRect(),
+      w = tip.offsetWidth,
+      h = tip.offsetHeight;
+    tip.style.left =
+      Math.max(8, Math.min(innerWidth - w - 8, a.left + (a.width - w) / 2)) +
+      "px";
+    tip.style.top =
+      (a.top >= h + 12
+        ? a.top - h - 9
+        : Math.min(innerHeight - h - 8, a.bottom + 9)) + "px";
+  }
+  el.onpointerenter = (e) => {
+    if (e.pointerType !== "touch") show();
+  };
+  el.onpointerleave = () => {
+    if (anchor === el) hideTip();
+  };
+  el.onfocus = () => {
+    if (el.matches(":focus-visible")) show();
+  };
+  el.onblur = () => {
+    if (anchor === el) hideTip();
+  };
+}
+for (const key of ["scroll", "resize", "pointerdown"])
+  window.addEventListener(key, hideTip, { passive: true });
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    hideTip();
+    if (sel >= 0) {
+      sel = -1;
+      draw();
+    }
+  }
+});
+function advice(id, i) {
+  const has = (n) => s.slots.some((x) => x?.id === n);
+  const left = s.slots[i - 1];
+  const a = [
+    "Горение наносит 3 урона в секунду. Повторный огонь обновляет время.",
+    has(0) || has(3)
+      ? "На поясе уже есть источник огня. Рубин сможет бить вдвое сильнее."
+      : "Для двойного урона добавьте Огонёк или Зенит.",
+    "Учитывает и само Перо. Чем больше огня, тем сильнее лечение.",
+    "Горение наносит 3 урона в секунду. Сочетается с Рубином.",
+    "Щит проверяется в момент удара. Помогают Эгида, Клевер и Иней.",
+    "Щит поглощает удары раньше здоровья. Усиливает Льдинку и Иней.",
+    "Сначала добавляет свой щит, затем учитывает до 10 единиц защиты.",
+    "Отсрочка прибавляется к таймеру атаки противника.",
+    "При полном здоровье добавляет яд перед лечением. Предел яда — 10.",
+    "Яд действует до конца боя. Предел — 10. Усиливает Колючку.",
+    "Поддержите Ростком или Зельем яда. Учитывает до 10 яда.",
+    "Учитывает и сам Клевер. Щит накапливается, лечение ограничено здоровьем.",
+    icy(s, i)
+      ? "Связка активна. Лёд в соседней ячейке усиливает каждый удар."
+      : "Поставьте слева или справа от любой руны льда.",
+    left
+      ? "Копирует «" +
+        items[left.id][0] +
+        "» с учётом уровня. Связи проверяются у Эха."
+      : "Нужна руна в ячейке слева. Иначе Эхо молчит.",
+    "Ускоряет обе соседние ячейки. Лучше всего поставить в центр тройки.",
+    "На поясе школ — " +
+      new Set(s.slots.filter(Boolean).map((x) => x.id >> 2)).size +
+      " из 4. Выгодно смешивать стихии.",
+  ];
+  return a[id];
+}
+function info(id, l, i) {
+  const [name, desc, , cd] = items[id];
+  return `<div class="info" style="--c:${colors[id >> 2]}">${art(id)}<div><strong>${name} · ${roman[l]}</strong><small>${schools[id >> 2]} · каждые ${sec(cd)} с</small></div></div><p>${desc(l)}</p><div class="advice">${advice(id, i)}</div>`;
+}
 function stats() {
-  for (let enemy of [false, true]) {
-    let hp = enemy ? b.enemy : b.hp,
+  for (const enemy of [false, true]) {
+    const hp = enemy ? b.enemy : b.hp,
       max = enemy ? b.max : b.top,
       shield = enemy ? b.armor : b.shield;
-    let note =
-      (shield ? "Щит " + shield + "  " : "") +
-      (enemy
-        ? (b.fire ? "🔥 " + b.fire + " " : "") +
-          (b.poison ? "Яд " + b.poison + " " : "") +
-          "Удар " +
-          b.atk +
-          " / " +
-          b.next
-        : "");
-    $(enemy ? "#monster .stats" : "#hero .stats").innerHTML =
-      (enemy ? foes[b.k] : "Альден") +
-      '<div class="hp"><i style="width:' +
-      (100 * hp) / max +
-      '%"></i><span>' +
-      hp +
-      " / " +
-      max +
-      '</span></div><div class="status">' +
-      note +
-      "</div>";
+    const el = $(enemy ? "#monster .stats" : "#hero .stats");
+    if (!el.childElementCount)
+      el.innerHTML =
+        '<b></b><div class="hp"><i></i><span></span></div><div class="status"></div>';
+    el.querySelector("b").textContent = enemy ? foes[b.k] + " ⓘ" : "Альден";
+    el.querySelector("i").style.width = (100 * hp) / max + "%";
+    el.querySelector("span").textContent = hp + " / " + max;
+    const effects = [];
+    if (shield) effects.push("Щит " + shield);
+    if (enemy) {
+      if (b.fire) effects.push("Огонь " + Math.ceil(b.fire / 10) + " с");
+      if (b.poison) effects.push("Яд " + b.poison);
+      effects.push("Удар " + b.atk + " · " + sec(b.next) + " с");
+    }
+    el.querySelector(".status").innerHTML = effects
+      .map((x) => "<span>" + x + "</span>")
+      .join("");
   }
 }
 function draw() {
+  hideTip();
+  document.body.classList.remove("combat");
   save();
   b = setup(s);
   $(".route").innerHTML =
@@ -157,65 +252,124 @@ function draw() {
     "--x:" + (b.k % 3) + ";--y:" + Math.floor(b.k / 3);
   $("#monster").dataset.k = b.k;
   stats();
-  $("#title").innerHTML = icon("belt") + "Пояс рун";
+  const used = s.slots.filter(Boolean).length;
+  $("#title").innerHTML = "Пояс рун <small>" + used + "/6</small>";
   $("#bonus").textContent =
     sel >= 0
-      ? "Выберите ячейку"
-      : "Занято " + s.slots.filter(Boolean).length + " из 6";
+      ? "Куда переместить?"
+      : s.slots.some((x, i) => x?.id === 12 && icy(s, i))
+        ? "Молния усилена"
+        : s.slots.some((x, i) => x?.id === 13 && !s.slots[i - 1])
+          ? "Эху нужна руна слева"
+          : "Руны действуют сами";
+  $("#guide").innerHTML =
+    sel >= 0
+      ? "Выберите ячейку для обмена или нажмите на ту же руну для отмены."
+      : !used
+        ? "Купите руну в лавке, чтобы начать бой."
+        : s.round === 1 && used === 2
+          ? "Купите руну в лавке и нажмите «В бой». Все руны заряжаются одновременно."
+          : s.round === 1
+            ? "Пояс готов. Нажмите «В бой» и следите за таймерами рун."
+            : s.round === 2
+              ? "Купите копию руны, чтобы усилить её. Уровень можно повысить до III."
+              : s.round === 3
+                ? "Нажмите на руну пояса, чтобы переместить её или продать."
+                : foes[b.k] + " · " + traits[b.k] + ".";
   $("#slots").innerHTML = s.slots
     .map(
       (x, i) =>
-        '<button class="slot ' +
-        (x ? "filled " : "") +
-        (i === sel ? "selected" : "") +
-        '" style="--c:' +
-        (x ? colors[x.id >> 2] : "") +
-        '" title="' +
-        (x ? items[x.id][0] + " · " + items[x.id][1] : "Пустая ячейка") +
-        '">' +
-        (x ? art(x.id) + "<em>" + ["", "I", "II", "III"][x.l] + "</em>" : "+") +
-        "</button>",
+        `<button class="slot ${x ? "filled" : ""} ${i === sel ? "selected" : ""}" aria-label="${x ? items[x.id][0] + " " + roman[x.l] : "Свободная ячейка " + (i + 1)}" style="--c:${x ? colors[x.id >> 2] : "transparent"}">${x ? art(x.id) + "<em>" + roman[x.l] + '</em><span class="clock">' + sec(items[x.id][3]) + ' с</span><i class="charge"></i>' : "+"}</button>`,
     )
     .join("");
-  document
-    .querySelectorAll(".slot")
-    .forEach((el, i) => (el.onclick = () => slot(i)));
+  document.querySelectorAll(".slot").forEach((el, i) => {
+    let x = s.slots[i];
+    el.onclick = () => slot(i);
+    hint(el, () =>
+      x
+        ? info(x.id, x.l, i) +
+          "<footer>" +
+          (running
+            ? "Срабатываний — " + b.totals[i].casts
+            : "Нажмите для перемещения или продажи") +
+          "</footer>"
+        : "Свободная ячейка. Новые руны попадают сюда автоматически.",
+    );
+  });
   $("#play").innerHTML = btn("fight", icon("battle") + "В бой", "gold");
   $("#fight").onclick = start;
   $("#shop").innerHTML =
-    '<div class="bar"><h2>' +
-    icon("shop") +
-    "Лавка " +
-    cost(s.gold) +
-    '</h2><div class="tools2">' +
-    btn("reroll", icon("refresh") + "Обновить " + cost(2)) +
-    btn("lock", icon("lock"), s.locked ? "selected" : "") +
-    '</div></div><div class="cards">' +
-    s.shop
-      .map((n, i) =>
-        n === null
-          ? '<div class="sold">Куплено</div>'
-          : '<button data-buy="' +
-            i +
-            '" class="card" style="--c:' +
-            colors[n >> 2] +
-            '">' +
-            art(n) +
-            "<div><strong>" +
-            items[n][0] +
-            "</strong><small>" +
-            schools[n >> 2] +
-            "</small></div>" +
-            cost(items[n][2]) +
-            '<span class="desc">' +
-            items[n][1] +
-            "</span></button>",
-      )
-      .join("") +
-    "</div>";
-  $("#lock").title = s.locked
-    ? "Снять бронь"
-    : "Оставить товары на следующий раунд";
+    `<div class="bar"><h2>${icon("shop")}Лавка ${cost(s.gold)}</h2><div class="tools2">${btn("reroll", icon("refresh") + "Обновить " + cost(2))}${btn("lock", icon("lock") + "<span>" + (s.locked ? "Снять бронь" : "Отложить") + "</span>", s.locked ? "selected" : "")}</div></div><div class="cards">${s.shop
+      .map((n, i) => {
+        if (n === null) return '<div class="sold">✓ Куплено</div>';
+        const x = s.slots.find((x) => x?.id === n),
+          l = Math.min(3, (x?.l || 0) + 1);
+        const [name, desc, price, cd] = items[n];
+        const label =
+          x?.l === 3 ? "Максимум" : x ? "Улучшить до " + roman[l] : "Купить";
+        return `<article style="--c:${colors[n >> 2]}"><button class="inspect" aria-label="Подробнее — ${name}">${art(n)}<div><strong>${name}</strong><small>${schools[n >> 2]} · ${sec(cd)} с</small></div><span class="desc">${desc(l)}</span></button><button data-buy="${i}" class="purchase ${s.gold < price ? "poor" : ""}">${label} ${cost(price)}</button></article>`;
+      })
+      .join("")}</div>`;
+  document
+    .querySelectorAll("article")
+    .forEach((a, i) => a.style.setProperty("--delay", i * 45 + "ms"));
+  $("#lock").ariaLabel = "Сохранить товары";
+  hint(
+    $("#lock"),
+    s.locked ? "Снять бронь" : "Оставить товары на следующий раунд. Бесплатно.",
+  );
+  hint($("#reroll"), "Заменить все товары за 2 монеты. Бронь будет снята.");
+  hint(
+    $("#fight"),
+    "Начать автоматический бой. Неизрасходованные монеты сохранятся.",
+  );
+  document.querySelectorAll(".inspect").forEach((el) => {
+    const i = +el.nextElementSibling.dataset.buy,
+      id = s.shop[i],
+      idx = s.slots.findIndex((x) => x?.id === id),
+      x = s.slots[idx];
+    const details = () =>
+      info(
+        id,
+        Math.min(3, (x?.l || 0) + 1),
+        idx < 0 ? s.slots.indexOf(null) : idx,
+      );
+    hint(el, details, () => {
+      const pos = idx < 0 ? s.slots.indexOf(null) : idx;
+      s.slots.forEach((a, j) => {
+        if (!a) return;
+        const matches = [
+          [1],
+          [0, 3],
+          [0, 1, 3],
+          [1],
+          [5, 6, 11],
+          [4, 6],
+          [5, 11],
+          [],
+          [10],
+          [10],
+          [8, 9],
+          [8, 9, 10],
+          [],
+          [],
+          [],
+          [],
+        ];
+        const linked =
+          matches[id].includes(a.id) ||
+          a.id === id ||
+          (id === 12 && Math.abs(pos - j) === 1 && a.id >> 2 === 1) ||
+          (id === 13 && pos === j + 1) ||
+          (id === 14 && Math.abs(pos - j) === 1);
+        if (linked) $("#slots").children[j].classList.add("linked");
+      });
+    });
+    el.onclick = () =>
+      modal(x ? "Улучшение" : "Руна из лавки", details(), {
+        ["!" + el.nextElementSibling.innerHTML]: () => buy(i),
+      });
+  });
   $("#lock").onclick = () => {
     s.locked = !s.locked;
     toast(s.locked ? "Лавка сохранена на следующий раунд" : "Бронь снята");
@@ -228,6 +382,7 @@ function draw() {
     s.shop = roll(s);
     fx();
     draw();
+    $(".cards").classList.add("dealt");
   };
   document
     .querySelectorAll("[data-buy]")
@@ -249,118 +404,263 @@ function buy(i) {
   sel = -1;
   fx(850);
   draw();
-  toast(a[0] + (same ? " · Уровень " + same.l : " · На поясе"));
+  pulse(s.slots.findIndex((x) => x?.id === id));
 }
 function slot(i) {
-  if (running) return;
+  const x = s.slots[i];
+  if (running) {
+    if (x) {
+      stopForInfo();
+      modal("Руна в бою", info(x.id, x.l, i));
+    }
+    return;
+  }
   if (sel >= 0) {
     [s.slots[i], s.slots[sel]] = [s.slots[sel], s.slots[i]];
     sel = -1;
     draw();
+    pulse(i);
     return;
   }
-  let x = s.slots[i];
-  if (!x) return toast("Нажмите на товар в лавке, чтобы купить");
-  let a = items[x.id],
-    value = Math.floor(a[2] * x.l * 0.6);
-  modal(
-    a[0] + " · " + x.l + " ур.",
-    art(x.id) +
-      "<p>" +
-      schools[x.id >> 2] +
-      " · " +
-      a[1] +
-      "</p><p>Сила ×" +
-      x.l +
-      ". Покупка копии повышает уровень до III. Длительность эффектов фиксирована.</p>",
-    {
-      "!Переместить": () => {
-        sel = i;
-        draw();
-      },
-      ["Продать " + cost(value)]: () => {
-        s.gold += value;
-        s.slots[i] = null;
-        draw();
-      },
+  if (!x) return toast("Выберите руну в лавке");
+  const value = Math.floor(items[x.id][2] * x.l * 0.6);
+  modal("На поясе", info(x.id, x.l, i), {
+    "!Переместить": () => {
+      sel = i;
+      draw();
     },
+    ["Продать " + cost(value)]: () => {
+      if (s.slots.filter(Boolean).length === 1)
+        return toast("Оставьте хотя бы одну руну на поясе");
+      s.gold += value;
+      s.slots[i] = null;
+      draw();
+    },
+  });
+}
+const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+function pulse(i) {
+  const el = $("#slots").children[i];
+  if (reduce.matches || !el) return;
+  el.animate(
+    [
+      {
+        boxShadow: "0 0 20px " + el.style.getPropertyValue("--c"),
+        scale: 1.09,
+      },
+      { boxShadow: "none", scale: 1 },
+    ],
+    { duration: 420, easing: "ease-out" },
   );
 }
-function start() {
+function burst(side, color) {
+  const target = $(side + " .actor");
+  for (let j = 0; j < 12; j++) {
+    let a = (Math.PI * 2 * j) / 12,
+      r = 24 + 35 * Math.random(),
+      particle = document.createElement("i");
+    particle.className = "mote";
+    particle.style.color = color;
+    $(side).append(particle);
+    particle.animate(
+      [
+        { opacity: 1, transform: "scale(1.4)" },
+        {
+          transform:
+            "translate(" +
+            r * Math.cos(a) +
+            "px," +
+            r * Math.sin(a) +
+            "px) scale(0)",
+          opacity: 0,
+        },
+      ],
+      { duration: 450 / s.speed, easing: "ease-out" },
+    ).onfinish = () => particle.remove();
+  }
+  target.animate(
+    [
+      {
+        filter: "brightness(1.8)",
+        translate: side === "#hero" ? "-5px" : "7px",
+      },
+      { filter: "brightness(1)", translate: "0px" },
+    ],
+    220,
+  );
+}
+function spell(color, reverse) {
+  if (reduce.matches) return;
+  const field = $(".field"),
+    from = reverse ? 74 : 26,
+    to = 100 - from,
+    side = reverse ? "#hero" : "#monster";
+  const duration = 250 / s.speed;
+  for (let i = 0; i < 7; i++) {
+    const el = document.createElement("i");
+    el.className = i ? "mote" : "shot";
+    el.style.color = color;
+    field.append(el);
+    const path = Array.from({ length: 11 }, (_, j) => ({
+      left: from + ((to - from) * j) / 10 + "%",
+      top:
+        55 +
+        (5 * j) / 10 -
+        (reverse ? 2 : 11) * Math.sin((Math.PI * j) / 10) +
+        "%",
+      opacity: 1 - i * 0.11,
+    }));
+    el.animate(path, {
+      duration,
+      delay: (i * 7) / s.speed,
+      easing: "ease-in",
+    }).onfinish = () => {
+      el.remove();
+      if (!i && running) burst(side, color);
+    };
+  }
+}
+function pop(side, label, color) {
+  if (!label) return;
+  const el = document.createElement("div");
+  el.className = "float";
+  el.textContent = label;
+  el.style.color = color;
+  const parent = $(side);
+  el.style.left =
+    (parent.querySelectorAll(".float").length % 2 ? 55 : 12) + "%";
+  parent.append(el);
+  setTimeout(() => el.remove(), 720);
+}
+function start({ confirmed = false } = {}) {
   if (!s.slots.some(Boolean)) return toast("Сначала купите руну");
+  if (
+    !s.slots.some((x) => x && ![5, 11, 13].includes(x.id)) &&
+    !s.perks.includes(5) &&
+    !confirmed
+  )
+    return modal(
+      "Только защита",
+      "<p>В этой сборке нет урона. Можно купить боевую руну или попробовать бой как есть.</p>",
+      { "Всё равно в бой": () => start({ confirmed: true }) },
+    );
   sel = -1;
   draw();
+  window.scrollTo(0, 0);
   running = true;
   paused = false;
   fx(180);
+  document.body.classList.add("combat");
   $("#play").innerHTML = btn("pause", "Пауза") + btn("speed", "×" + s.speed);
   $("#pause").onclick = () => {
     paused = !paused;
     $("#pause").textContent = paused ? "Дальше" : "Пауза";
-    if (paused) clearTimeout(timer);
-    else step();
+    if (paused) clearInterval(timer);
+    else schedule();
   };
+  function schedule() {
+    clearInterval(timer);
+    timer = setInterval(step, 100 / s.speed);
+  }
   $("#speed").onclick = () => {
     s.speed = s.speed === 1 ? 2 : s.speed === 2 ? 4 : 1;
     $("#speed").textContent = "×" + s.speed;
     save();
+    if (!paused) schedule();
   };
+  $("#bonus").textContent = "Автоматический бой";
+  $("#guide").textContent =
+    "Все руны заряжаются. Нажмите на руну, чтобы поставить бой на паузу и узнать эффект.";
   $("#shop").innerHTML =
-    '<div class="bar"><h2>Ход боя</h2><span id="turn"></span></div><div id="log"></div>';
-  timer = setTimeout(step, 300);
+    '<div class="bar"><h2>Ход боя</h2><span id="turn">До конца 40 с</span></div><div id="log"></div>';
+  log("Бой начался. " + foes[b.k] + " · " + traits[b.k] + ".");
+  schedule();
 }
-function animate(side, n, color) {
-  let el = document.createElement("div");
-  el.className = "float";
-  el.textContent = n;
-  el.style.color = color;
-  $(side).append(el);
-  setTimeout(() => el.remove(), 800);
+function log(text) {
+  let line = document.createElement("div");
+  line.innerHTML = "<small>" + sec(b.turn) + " с</small>" + text;
+  $("#log").prepend(line);
+  if ($("#log").children.length > 4) $("#log").lastChild.remove();
 }
 function step() {
   if (!running || paused) return;
-  let { i, hit, ret, heal, guard } = tick(s, b),
-    x = s.slots[i];
-  document
-    .querySelectorAll(".slot")
-    .forEach((el, j) => el.classList.toggle("active", i === j));
+  const { fired, hit, ret, guard, heal, burn, poison, absorb, blocked } = tick(
+    s,
+    b,
+  );
   stats();
-  $("#turn").textContent = "Такт " + b.turn + " / 60";
-  let line = document.createElement("div");
-  line.textContent =
-    (x ? items[x.id][0] : "Пустая ячейка") +
-    (hit ? " · Урон " + hit : "") +
-    (guard ? " · Щит +" + guard : "") +
-    (heal ? " · Лечение +" + heal : "") +
-    (ret ? " · Ответ " + ret : "");
-  $("#log").prepend(line);
-  if ($("#log").children.length > 4) $("#log").lastChild.remove();
-  if (hit) {
-    let orb = document.createElement("i"),
-      color = x ? colors[x.id >> 2] : "#9dff94";
-    orb.className = "shot";
-    orb.style.color = color;
-    $(".field").append(orb);
-    orb.animate(
+  $("#turn").textContent =
+    "До конца " + Math.ceil((limit - b.turn) / 10) + " с";
+  s.slots.forEach((x, i) => {
+    if (!x) return;
+    const el = $("#slots").children[i],
+      remaining = b.ready[i] - b.turn;
+    el.querySelector(".clock").textContent = sec(remaining) + " с";
+    el.querySelector(".charge").style.transform =
+      "scaleX(" + (1 - remaining / items[x.id][3]) + ")";
+  });
+  if (fired.length || ret || poison || burn) {
+    for (const { i } of fired) pulse(i);
+    const label = fired.map(({ i }) => items[s.slots[i].id][0]).join(" + ");
+    log(
       [
-        { left: "26%", top: "55%" },
-        { left: "74%", top: "59%" },
-      ],
-      { duration: 240 / s.speed, easing: "ease-in" },
-    ).onfinish = () => orb.remove();
-    animate("#monster", "−" + hit, color);
-    fx(350);
-  }
-  if (ret) {
-    animate("#hero", "−" + ret, "#ff8977");
-    fx(110);
-    $("#hero .actor").animate(
-      [{ translate: "-9px", filter: "brightness(2)" }, { translate: "0" }],
-      230,
+        label,
+        hit && "Урон " + hit,
+        burn && "Горение " + burn,
+        poison && "Яд " + poison,
+        blocked && "Блок врага " + blocked,
+        heal && "Лечение +" + heal,
+        guard && "Щит +" + guard,
+        ret && "Удар врага " + ret,
+        absorb && "Поглощено " + absorb,
+      ]
+        .filter(Boolean)
+        .join(" · "),
     );
-  } else if (guard || heal)
-    animate("#hero", "+" + (guard || heal), guard ? "#90dfff" : "#a7ff94");
+    if (hit) {
+      spell(colors[(fired.find((x) => x.id !== 5)?.id ?? 0) >> 2], false);
+      fx(400);
+    }
+    if (ret) {
+      spell("#ff6241", true);
+      fx(145);
+    }
+    if (guard && !reduce.matches)
+      $("#hero .actor").animate(
+        [
+          { filter: "drop-shadow(0 0 12px #70dfff) brightness(1.4)" },
+          { filter: "none" },
+        ],
+        620,
+      );
+    const taken = hit + burn + poison - blocked;
+    if (taken)
+      pop(
+        "#monster",
+        "−" + taken,
+        hit ? "#fff1b8" : poison ? "#acff84" : "#ffb085",
+      );
+    if (ret)
+      pop("#hero", ret > absorb ? "−" + (ret - absorb) : "Блок", "#ffae97");
+    if (guard || heal)
+      pop(
+        "#hero",
+        guard ? "+" + guard + " щит" : "+" + heal,
+        guard ? "#a8e7ff" : "#aaffae",
+      );
+  }
   if (!b.hp || !b.enemy) {
+    clearInterval(timer);
+    const best = b.totals
+      .map((v, i) => ({ ...v, i }))
+      .sort((a, b) => b.damage - a.damage)[0];
+    s.report = {
+      time: b.turn,
+      damage: best.damage,
+      id: s.slots[best.i]?.id ?? 0,
+      dot: b.dot,
+      shield: b.totals.reduce((a, x) => a + x.guard, 0),
+    };
     running = false;
     let win = !b.enemy;
     if (!win) s.lives--;
@@ -377,13 +677,65 @@ function step() {
         .filter((i) => !s.perks.includes(i))
         .sort(() => Math.random() - 0.5)
         .slice(0, 3);
+    if (s.stage === "won") {
+      const collection = wonRunes();
+      s.slots.forEach((x) => {
+        if (x) collection.add(x.id);
+      });
+      try {
+        localStorage.runosvetWins = JSON.stringify([...collection]);
+      } catch {}
+    }
     save();
     result();
-  } else timer = setTimeout(step, 700 / s.speed);
+  }
+}
+function report() {
+  const r = s.report;
+  if (!r) return "";
+  return (
+    '<div class="report">' +
+    (r.time === limit && s.stage !== "reward" && s.stage !== "won"
+      ? "Время вышло. "
+      : "") +
+    "Бой длился " +
+    sec(r.time) +
+    " с" +
+    (r.damage
+      ? "<br>Больше всего прямого урона — " +
+        items[r.id][0] +
+        " (" +
+        r.damage +
+        ")"
+      : "") +
+    "<br>Огонь и яд · " +
+    r.dot +
+    " &nbsp; Создано щита · " +
+    r.shield +
+    "</div>"
+  );
 }
 function reset() {
+  const kits = [
+    ["Страж · Огонёк и Эгида", 0, 5],
+    ["Пламя · Огонёк и Рубин", 0, 1],
+    ["Лес · Зелье яда и Колючка", 9, 10],
+    ["Буря · Эгида и Молния", 5, 12],
+    ["Эфир · Полярис и Эхо", 15, 13],
+  ];
+  modal(
+    "Выберите пару",
+    "<p>Две руны на старте. Остальные появятся в лавке.</p>",
+    Object.fromEntries(kits.map(([name, a, c]) => [name, () => newRun(a, c)])),
+    false,
+  );
+}
+function newRun(a, c) {
   clearTimeout(timer);
   s = fresh();
+  s.slots[0].id = a;
+  s.slots[1].id = c;
+  s.shop = roll(s);
   running = false;
   sel = -1;
   draw();
@@ -394,7 +746,8 @@ function result() {
   if (["won", "lost"].includes(s.stage))
     return modal(
       s.stage === "won" ? "Долина спасена" : "Поход окончен",
-      "<p>Раунд " +
+      report() +
+        "<p>Раунд " +
         s.round +
         " из 12. Ваша сборка — " +
         s.slots
@@ -408,6 +761,7 @@ function result() {
   function next(id) {
     if (id !== undefined) s.perks.push(id);
     delete s.choices;
+    delete s.report;
     s.gold += income;
     if (win) s.round++;
     let offers = roll(s);
@@ -418,7 +772,8 @@ function result() {
   }
   modal(
     win ? "Победа!" : "Потеряна жизнь",
-    "<p>" +
+    report() +
+      "<p>" +
       (win ? "Раунд пройден." : "Повторите бой с новой сборкой.") +
       " Награда — " +
       income +
@@ -435,19 +790,35 @@ function result() {
 function stopForInfo() {
   if (running && !paused) $("#pause").click();
 }
+function enemyInfo() {
+  return (
+    "<b>" +
+    foes[b.k] +
+    "</b><p>" +
+    traits[b.k] +
+    ". Базовый удар — " +
+    b.atk +
+    " каждые " +
+    sec(b.delay) +
+    " с.</p>"
+  );
+}
+hint($("#monster"), enemyInfo);
+$("#monster").tabIndex = 0;
+$("#monster").onkeydown = (e) => {
+  if (e.key === "Enter") $("#monster").click();
+};
 $("#monster").onclick = () => {
   stopForInfo();
-  modal(
-    foes[b.k],
-    "<p>" +
-      traits[b.k] +
-      ". Урон " +
-      b.atk +
-      " раз в " +
-      b.delay +
-      " такт(а).</p>",
-  );
+  modal("Противник", enemyInfo());
 };
+hint($("#help"), "Как играть");
+hint($("#sound"), () => (sound ? "Выключить эффекты" : "Включить эффекты"));
+hint(
+  $("#lives"),
+  "Проигрыш отнимает одну жизнь. Здоровье восстанавливается перед каждым боем.",
+);
+hint($("#menu"), "Дары, перенос сохранения и новый поход");
 $("#sound").onclick = () => {
   sound = !sound;
   save();
@@ -458,7 +829,7 @@ $("#help").onclick = () => {
   stopForInfo();
   modal(
     "Как играть",
-    "<p>Победите в 12 раундах. Поражение стоит одной из трёх жизней. Перед боем здоровье восстанавливается.</p><p>Нажмите на товар для покупки. Копии усиливают руну. Нажмите на руну пояса, чтобы продать или переместить её. Замок сохраняет товары на следующий раунд.</p><p>Пояс срабатывает слева направо по одной ячейке за такт, включая пустые. Лимит — 10 кругов. Нажмите на врага, чтобы узнать его способность.</p><p>Горение наносит 3 урона за такт. Яд действует каждый такт сквозь щит и накапливается до 8. Щит поглощает обычный урон.</p>",
+    "<p>Победите в 12 раундах. У вас три жизни. После поражения теряется одна жизнь, а бой можно повторить. Перед боем здоровье восполняется.</p><p><b>1. Соберите пояс.</b> Откройте карточку для деталей или нажмите «Купить». Копия улучшает руну до II или III уровня. Золото сохраняется между боями.</p><p><b>2. Настройте связи.</b> Нажмите на руну пояса для перемещения или продажи. Молния рядом с Эгидой бьёт сильнее. Рубину достаточно горящей цели.</p><p><b>3. Нажмите «В бой».</b> Все таймеры идут одновременно. Каждая руна срабатывает автоматически, когда шкала заполнится. Победите за 40 секунд.</p><p>Щит сначала принимает обычный урон. Огонь наносит 3 урона в секунду. Яд накапливается до 10 и наносит урон каждую секунду сквозь щит.</p>",
   );
 };
 $("#menu").onclick = () => {
@@ -469,6 +840,7 @@ $("#menu").onclick = () => {
       (s.perks.map((i) => perks[i].join(". ")).join(" ") || "пока нет") +
       "</p>",
     {
+      "Справочник рун": codex,
       "Перенести поход": transfer,
       "Начать заново": () =>
         modal("Завершить поход?", "<p>Текущая сборка будет потеряна.</p>", {
@@ -493,6 +865,46 @@ for (let i = 0; i < 24; i++) {
 draw();
 if ("serviceWorker" in navigator && location.protocol !== "file:")
   navigator.serviceWorker.register("sw.js").catch(() => {});
+function wonRunes() {
+  try {
+    return new Set(JSON.parse(localStorage.runosvetWins || "[]"));
+  } catch {
+    return new Set();
+  }
+}
+function codex() {
+  const won = wonRunes();
+  modal(
+    "Справочник рун",
+    "<p>Победы в походе с этой руной отмечены звёздочкой. Собрано " +
+      won.size +
+      ' из 16 в этом браузере.</p><section id="book">' +
+      items
+        .map(
+          ([name, desc, , cd], id) =>
+            '<details style="--c:' +
+            colors[id >> 2] +
+            '"><summary>' +
+            art(id) +
+            "<span>" +
+            name +
+            (won.has(id) ? " ★" : "") +
+            "</span><small>" +
+            sec(cd) +
+            " с</small></summary><p>" +
+            desc(1) +
+            '</p><div class="advice">' +
+            advice(
+              id,
+              s.slots.findIndex((x) => x?.id === id),
+            ) +
+            "</div></details>",
+        )
+        .join("") +
+      "</section>",
+  );
+  dialog.scrollTop = 0;
+}
 function transfer() {
   const code = btoa(JSON.stringify(s));
   modal(
@@ -547,6 +959,8 @@ function transfer() {
             clearTimeout(timer);
             running = false;
             sel = -1;
+            delete a.report;
+            delete a.choices;
             s = a;
             draw();
           },

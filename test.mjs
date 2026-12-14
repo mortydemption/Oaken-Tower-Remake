@@ -5,13 +5,40 @@ const { fresh, setup, tick, roll, items } = Function(
   fs.readFileSync("public/core.js", "utf8") +
     ";return {fresh,setup,tick,roll,items}",
 )();
+
+function at(ids, time) {
+  const s = fresh();
+  s.slots = s.slots.map((_, i) =>
+    ids[i] == null ? null : { id: ids[i], l: 1 },
+  );
+  const b = setup(s);
+  b.max = b.enemy = 10000;
+  let event;
+  while (b.turn < time) event = tick(s, b);
+  return { b, event };
+}
+assert.equal(at([0], 23).event.hit, 7);
+assert.equal(at([null, null, null, 0], 23).event.hit, 7);
+assert.equal(at([4, 5], 150).event.fired.length, 2);
+assert.equal(at([5, 12], 27).event.hit, 16);
+assert.equal(at([12, null, 5], 27).event.hit, 9);
+assert.equal(at([1, 0], 28).event.hit, 18);
+assert.equal(at([13], 31).event.hit, 0);
+assert.equal(at([3, 13], 31).event.hit, 15);
+assert.equal(at([9], 150).b.poison, 10);
+assert.equal(at([5, 14], 40).b.ready[0], 48);
+assert.equal(at([14, 5], 40).b.ready[1], 48);
+assert.equal(at([7], 46).b.next, 24);
+for (let id = 0; id < items.length; id++)
+  for (let level = 1; level <= 3; level++)
+    assert.doesNotMatch(items[id][1](level), /undefined|NaN/);
 function simulate(s) {
   let b = setup(s);
   while (b.hp && b.enemy) tick(s, b);
-  assert(b.turn <= 60 && b.hp >= 0 && b.enemy >= 0);
+  assert(b.turn <= 400 && b.hp >= 0 && b.enemy >= 0);
   return b;
 }
-for (let mode of ["random", "upgrade", "poison"]) {
+for (let mode of ["random", "upgrade", "poison", "fire", "ice", "ether"]) {
   let results = Array(13).fill(0);
   for (let run = 0; run < 1000; run++) {
     let s = fresh();
@@ -28,8 +55,9 @@ for (let mode of ["random", "upgrade", "poison"]) {
         else options.sort((a, b) => score(b) - score(a));
         function score(n) {
           return (
-            (mode === "poison" && [8, 9, 10].includes(n) ? 10 : 0) +
-            Number(s.slots.some((x) => x?.id === n))
+            (["fire", "ice", "poison", "ether"].indexOf(mode) === n >> 2
+              ? 10
+              : 0) + Number(s.slots.some((x) => x?.id === n))
           );
         }
         if (!options.length) {
@@ -47,12 +75,18 @@ for (let mode of ["random", "upgrade", "poison"]) {
       }
       let b = simulate(s);
       if (b.hp) {
-        if (s.round % 3 === 0) s.perks.push([1, 3, 0, 5][s.round / 3 - 1]);
+        if (s.round % 3 === 0) {
+          const opts = [0, 1, 2, 3, 4, 5]
+            .filter((i) => !s.perks.includes(i))
+            .sort(() => Math.random() - 0.5)
+            .slice(0, 3);
+          s.perks.push([1, 3, 0, 4, 5, 2].find((i) => opts.includes(i)));
+        }
         s.round++;
-        s.gold += 6;
+        s.gold += 6 + 3 * s.perks.includes(2);
       } else {
         s.lives--;
-        s.gold += 4;
+        s.gold += 4 + 3 * s.perks.includes(2);
       }
       s.shop = roll(s);
     }
@@ -71,6 +105,23 @@ try {
     let errors = [];
     page.on("pageerror", (e) => errors.push(e));
     await page.goto(process.env.GAME_URL || "http://localhost:4173");
+    await page.locator(".filled").first().hover();
+    assert(await page.locator("#tip").isVisible());
+    assert.match(await page.innerText("#tip"), /Горение/);
+    for (const el of await page.locator(".inspect").all()) {
+      await el.hover();
+      const box = await page.locator("#tip").boundingBox();
+      assert(
+        box &&
+          box.x >= 0 &&
+          box.x + box.width <= width &&
+          box.y >= 0 &&
+          box.y + box.height <= 830,
+      );
+    }
+    await page.tap(".inspect");
+    assert.equal(await page.evaluate(() => s.gold), 10);
+    await page.tap("#close");
     await page.tap('[data-buy="0"]');
     await page.tap('[data-buy="1"]');
     await page.tap(".slot");
@@ -80,6 +131,9 @@ try {
     assert.equal(await page.evaluate(() => s.slots[0].id), 9);
     await page.tap("#fight");
     await page.tap("#pause");
+    const turn = await page.evaluate(() => b.turn);
+    await page.waitForTimeout(200);
+    assert.equal(await page.evaluate(() => b.turn), turn);
     await page.tap("#speed");
     await page.tap("#speed");
     await page.tap("#pause");
@@ -92,14 +146,23 @@ try {
     await page.tap("#help");
     await page.tap("#close");
     await page.tap("#menu");
-    await page.getByText("Перенести поход",{exact:true}).tap();
+    await page.getByText("Перенести поход", { exact: true }).tap();
     await page.tap("#load");
     await page.tap("dialog .gold");
-    await page.waitForFunction(()=>navigator.serviceWorker.controller!==null,null,{timeout:15000});
+    await page.waitForFunction(
+      () => navigator.serviceWorker.controller !== null,
+      null,
+      { timeout: 15000 },
+    );
     await page.context().setOffline(true);
     await page.reload();
     await page.waitForSelector("#fight");
     assert.equal(await page.evaluate(() => s.round), 2);
+    await page.tap("#menu");
+    await page.getByText("Начать заново", { exact: true }).tap();
+    await page.tap("dialog .gold");
+    await page.getByText("Эфир · Полярис и Эхо", { exact: true }).tap();
+    assert.equal(await page.evaluate(() => s.slots[1].id), 13);
     assert.deepEqual(errors, []);
     console.log(width, "passed");
   }
