@@ -49,6 +49,13 @@ function remember() {
     won: s.stage === "won",
     round: s.round,
     lives: s.lives,
+    layout: s.slots,
+    relics: s.relics,
+    marks: s.marks,
+    charter: s.charter,
+    talents: s.talents || [0, 0, 0],
+    pendant: s.pendant,
+    anchor: s.anchor,
     slots: s.slots.concat(
       s.relics || [],
       s.unique != null ? [{ id: s.unique, l: 1 }] : [],
@@ -80,6 +87,25 @@ function historyModal() {
             .join("")
       : "<p>Завершите поход, чтобы сохранить здесь сборку и результат. Летопись хранится на этом устройстве.</p>",
   );
+  dialog
+    .querySelector(".line")
+    .insertAdjacentHTML(
+      "afterend",
+      '<div class="duo lab" id="libraryNav">' +
+        btn("designs", "Книга сборок") +
+        btn("backup", "Копия профиля") +
+        "</div>",
+    );
+  $("#designs").onclick = designList;
+  $("#backup").onclick = vault;
+  dialog.querySelectorAll(".record").forEach((el, i) => {
+    el.tabIndex = 0;
+    el.setAttribute("role", "button");
+    el.onclick = () => designDetails(records[i]);
+    el.onkeydown = (e) => {
+      if (e.key === "Enter") el.click();
+    };
+  });
 }
 function goHome() {
   hideTip();

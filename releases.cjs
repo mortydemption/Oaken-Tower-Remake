@@ -52,6 +52,57 @@ cases[21] = async (p, tap) => {
   await p.evaluate(() => undoTrade());
   assert.equal(await p.evaluate(() => s.slots[0].id), 32);
 };
+cases[22] = async (p, tap) => {
+  await p.evaluate((game) => {
+    s = game;
+    remember();
+    s = fresh();
+    save();
+    cityWrite(cityStart());
+  }, fixture.game);
+  await tap("#history");
+  await tap(".record");
+  await tap("#storeDraft");
+  await tap("#trackDraft");
+  const profile = await p.evaluate(() => validateProfile(profileRead()));
+  assert.equal(profile.data.rvDesigns.active, 0);
+  await tap("#close");
+  await tap("#enter");
+  await tap("#class0");
+  await tap("#plansButton");
+  await tap("#designs");
+  await tap("#design0");
+  await tap("#applyDraft");
+  assert(
+    await p.evaluate(
+      () => s.slots.filter(Boolean).length === 3 && s.gold === 12,
+    ),
+  );
+  const second = await p.context().browser().newPage();
+  try {
+    await second.goto(p.url());
+    assert(
+      await second.evaluate((a) => {
+        replaceProfile(a);
+        replaceProfile(a);
+        const before = JSON.stringify(profileRead().data);
+        a.data.rvCity.stock[0] = -12;
+        try {
+          replaceProfile(a);
+          return false;
+        } catch {}
+        return (
+          JSON.stringify(profileRead().data) === before &&
+          designBook().list.length === 1 &&
+          cityRead().stock[0] === 32
+        );
+      }, profile),
+    );
+  } finally {
+    await second.close();
+  }
+};
+
 (async () => {
   const browser = await (process.env.WEBKIT ? webkit : chromium).launch();
   try {

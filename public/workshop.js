@@ -512,6 +512,8 @@ function plansMenu() {
         .join("") +
       "</div><small>План запоминает ячейки, таланты и выбранный талисман до конца похода. Сохраняются текущие уровни. Новые покупки займут свободные места, проданные вещи не вернутся. Печати остаются на местах.</small></div>",
   );
+  $("#plans").insertAdjacentHTML("afterbegin", btn("designs", "Книга сборок"));
+  $("#designs").onclick = designList;
   for (const el of dialog.querySelectorAll("[data-saveplan]"))
     el.onclick = () => {
       const index = +el.dataset.saveplan;

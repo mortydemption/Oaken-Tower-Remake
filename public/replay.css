@@ -21,6 +21,7 @@ dialog:has(.lab) {
 .trialLog summary {
   color: #ffdf9d;
 }
+.lab.duo,
 .lab .duo,
 .trialGrid,
 .labActions {

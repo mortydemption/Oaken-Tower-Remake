@@ -646,6 +646,7 @@ function draw() {
     .querySelectorAll("[data-buy]")
     .forEach((el) => (el.onclick = () => buy(+el.dataset.buy)));
   prepareControls();
+  markDesign();
   if (s.guest != null) visitorCard();
   else if (s.stage !== "shop") result();
 }
