@@ -211,23 +211,20 @@ function swapPreview(i) {
 }
 function procReport(report) {
   if (!report.procs) return "";
-  const ids = [
-    ...new Set(
-      links(s)
-        .map((z) => z.k)
-        .filter((k) => synergies[k][4]),
-    ),
-  ];
+  const ids = [...new Set(links(s).map((z) => z.k))];
   if (s.unique != null) ids.push(-1);
+  for (const item of s.relics) if (item) ids.push(-item.id);
+  for (const key of Object.keys(report.procs))
+    if (armour(-key)) ids.push(Number(key));
   if (!ids.length) return "";
   ids.sort((a, b) => (report.procs[b] || 0) - (report.procs[a] || 0));
   return (
-    '<details class="breakdown reactions"><summary>Особые эффекты</summary><p>Сколько раз связка или уникальная вещь изменила ход боя. Постоянные бонусы здесь не учитываются.</p>' +
+    '<details class="breakdown reactions"><summary>Особые эффекты</summary><p>Срабатывания связок и снаряжения. Бонусы считаются до округления, лимитов и поглощения.</p>' +
     ids
       .map(
         (k) =>
           "<div><span>" +
-          (k === -1 ? items[s.unique][0] : synergies[k][0]) +
+          reactionName(k) +
           "</span><b>" +
           (report.procs[k] ? "× " + report.procs[k] : "нет") +
           "</b></div>",

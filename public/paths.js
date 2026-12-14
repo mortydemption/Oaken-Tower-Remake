@@ -511,20 +511,45 @@ function resolvePaths(s, b, event, hasten) {
   function apply(key, fn) {
     if (!fn) return;
     if (!b.proc) return fn(x);
-    const state = () =>
-      [
-        x.add,
-        x.guard,
-        x.boost,
-        x.heal,
-        x.slow,
-        b.fire,
-        b.poison,
-        ...b.ready,
-      ].join();
-    const before = state();
+    const snapshot = () => [
+      x.add,
+      x.guard,
+      x.boost,
+      x.heal,
+      x.slow,
+      b.fire,
+      b.poison,
+      ...b.ready,
+    ];
+    const before = snapshot();
     fn(x);
-    if (before !== state()) b.proc[key] = (b.proc[key] || 0) + 1;
+    const after = snapshot();
+    if (after.some((value, index) => value !== before[index])) {
+      b.proc[key] = (b.proc[key] || 0) + 1;
+      if (b.onTrigger) {
+        const labels = [
+          "урон",
+          "щит",
+          "сила",
+          "лечение",
+          "задержка",
+          "огонь",
+          "яд",
+        ];
+        const changes = after.flatMap((v, j) => {
+          const delta = v - before[j];
+          if (!delta) return [];
+          if (j >= 7)
+            return [items[s.slots[j - 7].id][0] + " −" + sec(-delta) + " с"];
+          const value =
+            j === 4 || j === 5
+              ? sec(delta) + " с"
+              : delta + (j === 2 ? "%" : "");
+          return [labels[j] + " " + (delta > 0 ? "+" : "") + value];
+        });
+        b.onTrigger(key, i, changes.join(" · "));
+      }
+    }
   }
   for (const index of b.build.buffs[i]) apply(index, synergies[index][4]);
   if (s.unique != null && (weapon(id) || (!b.build.arms && i === 0)))

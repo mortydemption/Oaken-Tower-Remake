@@ -498,6 +498,17 @@ function equipCast(s, b, event) {
       ? resolvePaths(s, b, event, hasten)
       : { add: 0, boost: 0, slow: 0, guard: 0, heal: 0 };
   const dice = ++b.build.triggers % 4 === 0 ? 3 * relic[9] : 0;
+  if (b.onTrigger) {
+    if (extra) b.onTrigger(-67, i, "лечение +" + extra);
+    if (dice) b.onTrigger(-73, i, "щит +" + dice);
+    if (weapon(id) && relic[14])
+      b.onTrigger(-78, i, "огонь +" + sec(6 * relic[14]) + " с");
+    if (weapon(id) && buffs[i].has(1)) b.onTrigger(1, i, "яд +1");
+    if (buffs[i].has(2)) b.onTrigger(2, i, "щит +1");
+    if (buffs[i].has(5)) b.onTrigger(5, i, "лечение +2");
+    if (id === 32 && buffs[i].has(7)) b.onTrigger(7, i, "базовый урон +6");
+    if (id === 39 && buffs[i].has(8)) b.onTrigger(8, i, "базовый урон +15");
+  }
   return {
     n,
     path,
@@ -533,6 +544,26 @@ function directPower(b, i, id, n, m, path) {
   if (ranged(id)) boost += relic[10] * 30;
   if (id >= 0 && id < 32) boost += relic[13] * 14;
   if (types === 3) boost += relic[15] * 13;
+  if (b.onTrigger && n * m + plus + path.add > 0) {
+    if (tag.has(0) && b.fire) b.onTrigger(0, i, "сила +20%");
+    if (tag.has(3)) b.onTrigger(3, i, "урон +6");
+    if (tag.has(4)) b.onTrigger(4, i, "сила +18%");
+    if (tag.has(6)) b.onTrigger(6, i, "сила +15%");
+    if (id === 12 && tag.has(9)) b.onTrigger(9, i, "базовый урон +6");
+    const bonus = (j, amount) => {
+      if (relic[j]) b.onTrigger(-64 - j, i, "сила +" + amount * relic[j] + "%");
+    };
+    if (weapon(id)) {
+      bonus(0, 12);
+      if (b.totals[i].casts === 1 && relic[6])
+        b.onTrigger(-70, i, "урон +" + 10 * relic[6]);
+    }
+    if (i % 4 === 0 || i % 4 === 3) bonus(4, 16);
+    if (b.enemy < 0.4 * b.max) bonus(8, 28);
+    if (ranged(id)) bonus(10, 30);
+    if (id >= 0 && id < 32) bonus(13, 14);
+    if (types === 3) bonus(15, 13);
+  }
   return (n * m + plus + path.add) * (1 + (boost + path.boost) / 100);
 }
 function migrate(s) {

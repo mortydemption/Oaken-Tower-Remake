@@ -447,7 +447,7 @@ function draw() {
       stopForInfo();
       modal(
         "Артефакты",
-        detail(),
+        detail() + (x ? previewButton(x.id) : ""),
         !x || running
           ? {}
           : {
@@ -595,7 +595,7 @@ function renderLinks() {
     hint($("#unique"), uniqueInfo);
     $("#unique").onclick = () => {
       stopForInfo();
-      modal("Уникальная вещь", uniqueInfo());
+      modal("Уникальная вещь", uniqueInfo() + previewButton(s.unique));
     };
   }
   main.querySelectorAll("button:not(#unique)").forEach((el, i) => {
@@ -766,15 +766,13 @@ function start({ confirmed = false } = {}) {
     if (!paused) schedule();
   };
   pose(true);
-  $("#guide").textContent =
-    (s.hunt != null ? hunts[s.hunt][0] + " · " : "") +
-    traits[b.k] +
-    ". Нажмите на предмет для паузы и подробностей.";
+
   fightLog = [];
   setupLedger();
   if (matchMedia("(max-height:500px) and (max-width:960px)").matches)
     $("#arena").scrollIntoView({ block: "start" });
   log("Бой начался. " + foes[b.k] + " · " + traits[b.k] + ".");
+  startReactions();
   schedule();
 }
 function log(text) {
@@ -790,6 +788,17 @@ function step() {
     s,
     b,
   );
+  for (const { id, i, gear } of fired)
+    if (armour(id)) {
+      const summary = [
+        gear.g && "щит +" + gear.g,
+        gear.h && "лечение +" + gear.h,
+        gear.dealt && "урон " + gear.dealt,
+      ].filter(Boolean);
+      b.onTrigger(-id, i, summary.join(" · ") || "срабатывание");
+    }
+  if (burn && b.build.relic[2])
+    b.onTrigger(-66, -1, "горение +" + 2 * b.build.relic[2]);
   motionTick();
   stats();
   if (Math.min(...b.ready) - b.turn === 6) fx("charge");
@@ -839,7 +848,10 @@ function step() {
     if (ret) {
       castFX(-1);
     }
-    if (guard) castFX(-2);
+    if (guard) {
+      if (fired.some((x) => armour(x.id))) spellSound(-2);
+      else castFX(-2);
+    }
     if (heal) castFX(-3);
     if (guard && !subtle())
       $("#hero .actor").animate(
@@ -862,6 +874,7 @@ function step() {
     if (heal) pop("#hero", "+" + heal + " зд.", "#aaffae", 2);
     if (blocked) pop("#monster", "Блок " + blocked, "#a8e7ff", 1);
   }
+  flushReactions();
   if (!b.hp || !b.enemy) {
     clearInterval(timer);
     hideTip();
@@ -900,6 +913,10 @@ function step() {
       try {
         localStorage.runosvetWins = JSON.stringify([...collection]);
       } catch {}
+    }
+    if (["reward", "retry"].includes(s.stage) && b.build.relic[12]) {
+      b.onTrigger(-76, -1, "золото +" + 2 * b.build.relic[12]);
+      flushReactions();
     }
     save();
     if (subtle()) result();

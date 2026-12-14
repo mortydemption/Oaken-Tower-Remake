@@ -16,7 +16,12 @@ function haltScene(stopped) {
       requestAnimationFrame(renderFX);
     }
   }
-  for (const animation of $("#arena").getAnimations({ subtree: true })) {
+  for (const animation of [
+    ...$("#arena").getAnimations({ subtree: true }),
+    ...$("#loadout")
+      .getAnimations({ subtree: true })
+      .filter((a) => a.id === "trigger"),
+  ]) {
     if (stopped) animation.pause();
     else if (animation.playState === "paused") animation.play();
   }
@@ -24,6 +29,11 @@ function haltScene(stopped) {
 }
 function clearStage() {
   effects.length = 0;
+  $("#reactionStrip").hidden = true;
+  $("#reactionStrip")
+    .getAnimations()
+    .forEach((a) => a.cancel());
+  document.querySelectorAll(".chainTrace").forEach((el) => el.remove());
   const c = $("#magic");
   c.getContext("2d").clearRect(0, 0, c.width, c.height);
   haltScene(false);

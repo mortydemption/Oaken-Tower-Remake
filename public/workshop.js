@@ -178,20 +178,93 @@ window.addEventListener("keydown", (e) => {
   }
 });
 let fightLog = [];
-function reviewFight() {
+function reviewFight(mode = "all", moment = null) {
   stopForInfo();
   modal(
     "Журнал боя",
-    '<p>События от начала боя. Время указано в секундах.</p><div id="events"></div>',
+    '<div id="logTabs">' +
+      ["Всё", "Связки", "Вещи"]
+        .map(
+          (label, i) =>
+            '<button data-log="' +
+            ["all", "links", "gear"][i] +
+            '">' +
+            label +
+            "</button>",
+        )
+        .join("") +
+      '</div><div id="events"></div>',
   );
+  const tabs = dialog.querySelectorAll("[data-log]");
   const list = $("#events");
-  for (const [time, body] of fightLog) {
-    const line = document.createElement("div"),
-      stamp = document.createElement("time");
-    stamp.textContent = sec(time);
-    line.append(stamp, body);
-    list.append(line);
+  if (running) {
+    list.insertAdjacentHTML(
+      "afterend",
+      '<button id="resumeLog">Продолжить бой · ×' + s.speed + "</button>",
+    );
+    $("#resumeLog").onclick = () => {
+      dialog.close();
+      if (paused) $("#pause").click();
+    };
   }
+  function show(filter, selected = null, at = null) {
+    for (const tab of tabs)
+      tab.setAttribute("aria-pressed", tab.dataset.log === filter);
+    list.replaceChildren();
+    if (at != null) {
+      const reset = document.createElement("button");
+      reset.id = "instantLog";
+      reset.textContent = "Момент боя · " + sec(at) + " с  ×";
+      reset.onclick = () => show(filter);
+      list.append(reset);
+    }
+    if (selected) {
+      const clear = document.createElement("button");
+      clear.id = "clearLogFilter";
+      clear.textContent = selected.name + "  ×";
+      clear.onclick = () => show(filter);
+      list.append(clear);
+      const desc = document.createElement("p");
+      desc.textContent = selected.description;
+      list.append(desc);
+    }
+    for (const [time, body, event] of [...fightLog].reverse()) {
+      if (at != null && time !== at) continue;
+      if (selected && selected.key !== event?.key) continue;
+      if (
+        filter !== "all" &&
+        (!event || event.key >= 0 !== (filter === "links"))
+      )
+        continue;
+      const line = document.createElement("div"),
+        stamp = document.createElement("time");
+      stamp.textContent = sec(time) + " с";
+      line.append(stamp);
+      if (event) {
+        const block = document.createElement(selected ? "span" : "button");
+        block.innerHTML =
+          "<strong>" +
+          event.name +
+          " · ×" +
+          event.count +
+          "</strong><small>" +
+          event.ids.map((id) => items[id][0]).join(" + ") +
+          "</small>" +
+          event.change;
+        if (!selected) {
+          block.className = "pickReaction";
+          block.ariaLabel = "Все срабатывания · " + event.name;
+          block.onclick = () => show(filter, event);
+        }
+        line.append(block);
+      } else line.append(body);
+      list.append(line);
+    }
+    if (!list.childElementCount) list.textContent = "Пока нет срабатываний";
+    dialog.scrollTop = 0;
+  }
+  for (const tab of tabs) tab.onclick = () => show(tab.dataset.log);
+  show(typeof mode === "string" ? mode : "all", null, moment);
 }
 function rerollShop(game) {
   if (game.daily) return roll(game);

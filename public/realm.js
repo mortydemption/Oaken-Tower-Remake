@@ -282,7 +282,7 @@ function undoTrade() {
 const effects = [];
 let animating = false;
 function castFX(id, lane = 0, style = {}) {
-  spellSound(id);
+  if (id < 48 || id === 57) spellSound(id);
   if (subtle()) return;
   const reverse = id === -1;
   effects.push({
@@ -339,13 +339,19 @@ function renderFX() {
     const shift = ((parseFloat(target.style.left) || 50) - 50) * 0.0028;
     const end = (rev ? 0.22 : 0.78) + shift,
       start = rev ? 0.72 : Math.min(0.48, 0.22 + (0.23 * h) / w);
-    if (e.id >= 0 && e.id < 48) {
+    if (e.id >= 0) {
       const heroShift =
         ((parseFloat($("#hero .actor").style.left) || 50) - 50) * 0.0028;
       e.launch ??= Math.min(start + heroShift, end - 0.08);
-      if (selfCasts.has(e.id)) e.launch = 0.22 + heroShift;
+      if (selfCasts.has(e.id) || e.id >= 48) e.launch = 0.22 + heroShift;
       drawCast(ctx, e, t, w, h, e.launch, end);
-      if (t >= impactTime(e.id) && !e.hit && !selfCasts.has(e.id) && !e.lane) {
+      if (
+        e.id < 64 &&
+        t >= impactTime(e.id) &&
+        !e.hit &&
+        !selfCasts.has(e.id) &&
+        !e.lane
+      ) {
         e.hit = true;
         target.animate(
           [{ filter: "brightness(1.6)" }, { filter: "brightness(1)" }],

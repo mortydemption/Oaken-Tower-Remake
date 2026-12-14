@@ -1,6 +1,15 @@
 // All geometry lives in a 240-unit-high theatre. Only the two anchors vary
 // with screen shape. Sampling at time t also works for previews and fast play.
-const selfCasts = new Set([5, 8, 11, 21, 25]);
+const selfCasts = new Set([
+  5,
+  8,
+  11,
+  21,
+  25,
+  ...Array.from({ length: 48 }, (_, j) => 48 + j).filter(
+    (id) => ![57, 66, 71, 72, 78, 81, 84, 88, 92].includes(id),
+  ),
+]);
 const impactTime = (id) =>
   id >= 32 && id < 48
     ? [
@@ -24,13 +33,13 @@ function castSchool(i, id, number) {
 }
 function buildFX(fired) {
   fired
-    .filter((x) => x.id >= 0 && (x.id < 48 || x.gear.dealt))
+    .filter((x) => x.id >= 0 && x.id < 64)
     .sort((a, b) => b.gear.dealt - a.gear.dealt)
-    .slice(0, s.speed === 4 ? 2 : 3)
+    .filter((x, i) => i < (s.speed === 4 ? 2 : 3) || armour(x.id))
     .forEach(({ i, id }, index) => {
       const n = b.totals[i].casts,
         element = castSchool(i, id, n);
-      castFX(id, [0, 1, -1][index], {
+      castFX(id, [0, 1, -1][index % 3], {
         element,
         resonant: b.harmony[element],
         echo: s.slots[i].id === 13,
@@ -52,8 +61,11 @@ function drawCast(c, e, t, w, h, start, end) {
   if (p === 1) e.land ??= end;
   const x = self ? left : (w * (e.land ?? end)) / unit;
   const y = (h * 0.56) / unit - e.lane * 18;
-  const tint = colors[k] || "#dfedff",
-    ink = ["#ff5317", "#26aeff", "#55ce57", "#9956ff"][k] || "#8eacdb";
+  const tint = id >= 48 ? gearColor(id) : colors[k] || "#dfedff",
+    ink =
+      id >= 48
+        ? tint
+        : ["#ff5317", "#26aeff", "#55ce57", "#9956ff"][k] || "#8eacdb";
   const white = "#fff9dd",
     alpha = (e.lane ? 0.73 : 1) * clamp(t * 18) * clamp((1 - t) * 3);
   c.save();
@@ -781,6 +793,28 @@ function drawCast(c, e, t, w, h, start, end) {
       }
     }
   }
+  if (id >= 48) {
+    drawGear({
+      id,
+      c,
+      t,
+      p,
+      q,
+      origin,
+      ray,
+      light,
+      path,
+      points,
+      ring,
+      gem,
+      star,
+      burst,
+      tint,
+      white,
+    });
+    c.restore();
+    return;
+  }
   if (id < 32) runeCast();
   else {
     infusion();
@@ -834,7 +868,6 @@ function drawCast(c, e, t, w, h, start, end) {
 }
 
 function previewButton(id, pos = -1) {
-  if (id >= 48) return "";
   const element = pos < 0 ? school(id) : castSchool(pos, id, 1);
   return (
     '<button type="button" data-preview="' +
@@ -889,6 +922,7 @@ document.addEventListener("click", (event) => {
   const slider = box.querySelector("input"),
     play = box.querySelector(".scrub button");
   const resonance = box.querySelector(".resonanceToggle");
+  if (id >= 48) resonance.hidden = true;
   resonance.onclick = () => {
     resonance.setAttribute(
       "aria-pressed",
@@ -930,7 +964,7 @@ document.addEventListener("click", (event) => {
         u,
         800,
         400,
-        selfCasts.has(id) ? 0.2 : 0.3,
+        selfCasts.has(id) || id >= 48 ? 0.2 : 0.3,
         0.77,
       );
     slider.value = time;
