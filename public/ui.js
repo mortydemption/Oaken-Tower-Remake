@@ -310,13 +310,11 @@ function stats() {
     if (enemy) {
       if (b.fire) effects.push("Огонь " + Math.ceil(b.fire / 10) + " с");
       if (b.poison) effects.push("Яд " + b.poison);
-      const nextDamage =
-        b.k === 4 && (b.hits + 1) % 3 === 0
-          ? 2 * b.atk
-          : b.k === 7 && b.hits % 2 === 1
-            ? Math.round(b.atk * 1.4)
-            : b.atk;
-      effects.push("Удар " + nextDamage + " · " + sec(b.next) + " с");
+      if (running) showIntent();
+      else
+        effects.push(
+          "Удар " + enemyIntent(s, b).damage + " · " + sec(b.next) + " с",
+        );
     }
     el.querySelector(".status").innerHTML = effects
       .map((x) => "<span>" + x + "</span>")
@@ -333,6 +331,9 @@ function draw() {
   save();
   b = setup(s);
   drawChapter();
+  $("#scout").textContent =
+    (s.round % 4 === 0 ? "Босс · " : "") + enemyMoves[b.k] + " · Разведка ›";
+  $("#scout").classList.toggle("bossRound", s.round % 4 === 0);
   $(".route").innerHTML =
     "<span>Раунд " +
     s.round +
@@ -773,6 +774,7 @@ function start({ confirmed = false } = {}) {
     $("#arena").scrollIntoView({ block: "start" });
   log("Бой начался. " + foes[b.k] + " · " + traits[b.k] + ".");
   startReactions();
+  stats();
   schedule();
 }
 function log(text) {
@@ -784,10 +786,19 @@ function log(text) {
 }
 function step() {
   if (!running || paused) return;
-  const { fired, hit, ret, guard, heal, burn, poison, absorb, blocked } = tick(
-    s,
-    b,
-  );
+  const {
+    fired,
+    hit,
+    ret,
+    guard,
+    heal,
+    burn,
+    poison,
+    absorb,
+    blocked,
+    attack,
+    phase,
+  } = tick(s, b);
   for (const { id, i, gear } of fired)
     if (armour(id)) {
       const summary = [
@@ -838,7 +849,8 @@ function step() {
         blocked && "Блок врага " + blocked,
         heal && "Лечение +" + heal,
         guard && "Щит +" + guard,
-        ret && "Удар врага " + ret,
+        ret && attack.name + " · урон " + ret,
+        ret && attack.notes.join(" · "),
         absorb && "Поглощено " + absorb,
       ]
         .filter(Boolean)
@@ -846,7 +858,14 @@ function step() {
     );
     buildFX(fired);
     if (ret) {
-      castFX(-1);
+      castFX(-1, 0, { foe: b.k, ...attack });
+      if (attack.notes.length && !phase)
+        pop(
+          "#monster",
+          attack.notes.at(-1),
+          attack.counter ? "#98ffdd" : "#ffdb9b",
+          1,
+        );
     }
     if (guard) {
       if (fired.some((x) => armour(x.id))) spellSound(-2);
@@ -874,6 +893,11 @@ function step() {
     if (heal) pop("#hero", "+" + heal + " зд.", "#aaffae", 2);
     if (blocked) pop("#monster", "Блок " + blocked, "#a8e7ff", 1);
   }
+  if (phase) {
+    log(foes[b.k] + " · " + phase);
+    castFX(-1, 0, { foe: b.k, phase: true });
+    pop("#monster", phase.split(" · ")[0], "#ffe6a4", 2);
+  }
   flushReactions();
   if (!b.hp || !b.enemy) {
     clearInterval(timer);
@@ -883,6 +907,8 @@ function step() {
       .sort((a, b) => b.damage - a.damage)[0];
     s.report = {
       procs: b.proc,
+      breaks: b.breaks,
+      threats: b.threats,
       breakdown: b.totals,
       time: b.turn,
       deadline: b.deadline,
@@ -980,6 +1006,7 @@ function report() {
     r.dot +
     " &nbsp; Создано щита · " +
     r.shield +
+    (r.threats ? "<br>Ослаблено атак · " + r.breaks + " / " + r.threats : "") +
     "</div>" +
     breakdown +
     procReport(r) +
@@ -1133,10 +1160,10 @@ $("#monster").tabIndex = 0;
 $("#monster").onkeydown = (e) => {
   if (e.key === "Enter") $("#monster").click();
 };
-$("#monster").onclick = () => {
-  stopForInfo();
-  modal("Противник", enemyInfo());
-};
+$("#scout").onclick =
+  $("#intent").onclick =
+  $("#monster").onclick =
+    () => scout();
 hint($("#help"), "Как играть");
 hint($("#sound"), "Звук и музыка");
 const heroInfo = () =>

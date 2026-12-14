@@ -128,11 +128,12 @@ function pose(force = false) {
           last ? Math.max(0, 1 - (phase / 4.6) ** 2) : 0,
         )
       : 0;
-  hero.style.left = 50 + approach * 142 + "%";
+  const unitWidth = innerWidth <= 680 ? 0.4 : 0.28;
+  hero.style.left = 50 + (approach * 39.76) / unitWidth + "%";
   hero.style.bottom = 14 + Math.sin(approach * Math.PI) * 4 + "%";
   const distance = b.next - (t - b.turn),
     elapsed = b.delay - distance;
-  const melee = [1, 2, 4, 6, 9].includes(b.k);
+  const k = b.k;
   let action = 0,
     p = 0;
   if (busy) {
@@ -147,13 +148,25 @@ function pose(force = false) {
     }
   }
   frame(enemy, "foe" + num, row * 4 + action, force);
-  const travel = melee ? 0.39 : 0;
-  enemy.style.left = 50 - (100 * travel * p) / 0.28 + "%";
+  // Commit, airborne and recovery poses follow the same battle clock.
+  const travel = [
+    0, 0.39, 0.19, 0.09, 0.4, 0.045, 0.32, 0.075, 0.04, 0.31, 0.015, 0.21,
+  ][k];
+  const lift = [0, 6, -2, 5, 13, 6, 12, 6, -3, 2, 4, 10][k];
+  const arc = Math.sin(p * Math.PI);
+  const wind =
+    busy && distance < 6 && distance >= 2.6
+      ? Math.sin(((6 - distance) / 3.4) * Math.PI)
+      : 0;
+  p = [1, 4].includes(k) ? Math.sqrt(p) : [2, 9].includes(k) ? p * p : p;
+  enemy.style.left = 50 + wind * 9 - (100 * travel * p) / unitWidth + "%";
   enemy.style.bottom =
     11 +
     ((num === 1 || num === 3) && row === 0 ? 2 : 0) +
     (b.k === 6 || b.k === 11 ? 3 : 0) +
-    p * (melee ? 3 : 0) +
+    arc * lift +
+    p * ([6, 7, 11].includes(k) ? 5 : 0) +
+    wind * (k === 9 ? 6 : -1) +
     "%";
 }
 function motionTick() {
@@ -172,26 +185,4 @@ function motionTick() {
     loopId = requestAnimationFrame(loop);
   }
   loopId = requestAnimationFrame(loop);
-}
-function blade(ctx, w, h, t, rev, color, end) {
-  const x = w * end,
-    y = h * 0.57,
-    r = Math.min(w * 0.17, h * 0.28);
-  ctx.translate(x, y);
-  ctx.rotate((rev ? 1 : -1) * 0.65);
-  ctx.shadowColor = color;
-  ctx.shadowBlur = 12;
-  for (let j = 0; j < (rev ? 3 : 1); j++) {
-    const a = Math.min(1, t * 3.5);
-    ctx.beginPath();
-    ctx.moveTo(-r + 2 * r * Math.max(0, a - 0.8), j * 10 - 10);
-    ctx.quadraticCurveTo(0, -r * 0.36 + j * 10, (-1 + 2 * a) * r, j * 10);
-    ctx.strokeStyle = color;
-    ctx.globalAlpha = Math.max(0, 1 - t * 1.7);
-    ctx.lineWidth = 8 * (1 - t);
-    ctx.stroke();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = "white";
-    ctx.stroke();
-  }
 }

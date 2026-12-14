@@ -170,11 +170,13 @@ function initRealm() {
       chapters
         .map(
           (name, i) =>
-            `<div class="map act${i} ${i === chapterNo(s.round) ? "current" : ""}"><small>Глава ${roman[i + 1]} · ${4 * i + 1}–${4 * i + 4}</small><h2>${name}</h2><span>Страж · ${foes[setup({ ...s, round: 4 * i + 4 }).k]}</span></div>`,
+            `<div class="map act${i} ${i === chapterNo(s.round) ? "current" : ""}"><small>Глава ${roman[i + 1]} · ${4 * i + 1}–${4 * i + 4}</small><h2>${name}</h2><button data-boss="${4 * i + 4}">Страж · ${foes[setup({ ...s, round: 4 * i + 4 }).k]} ›</button></div>`,
         )
         .join("") +
         "<p>Дары после 3, 6 и 9 раундов. Поражение отнимает одну жизнь.</p>",
     );
+    for (const button of dialog.querySelectorAll("[data-boss]"))
+      button.onclick = () => scout(+button.dataset.boss);
   };
   let mode;
   try {
@@ -282,7 +284,7 @@ function undoTrade() {
 const effects = [];
 let animating = false;
 function castFX(id, lane = 0, style = {}) {
-  if (id < 48 || id === 57) spellSound(id);
+  if (!style.phase && (id < 48 || id === 57)) spellSound(id);
   if (subtle()) return;
   const reverse = id === -1;
   effects.push({
@@ -326,6 +328,7 @@ function renderFX() {
   ctx.setTransform(d, 0, 0, d, 0, 0);
   ctx.clearRect(0, 0, w, h);
   ctx.globalCompositeOperation = "lighter";
+  const unitScale = innerWidth <= 680 ? 0.004 : 0.0028;
   const pi = Math.PI * 2;
   for (let idx = effects.length - 1; idx >= 0; idx--) {
     const e = effects[idx],
@@ -336,12 +339,12 @@ function renderFX() {
     }
     const rev = e.id === -1;
     const target = rev ? $("#hero .actor") : $("#monster .actor");
-    const shift = ((parseFloat(target.style.left) || 50) - 50) * 0.0028;
+    const shift = (parseFloat(target.style.left || "50") - 50) * unitScale;
     const end = (rev ? 0.22 : 0.78) + shift,
       start = rev ? 0.72 : Math.min(0.48, 0.22 + (0.23 * h) / w);
     if (e.id >= 0) {
       const heroShift =
-        ((parseFloat($("#hero .actor").style.left) || 50) - 50) * 0.0028;
+        (parseFloat($("#hero .actor").style.left || "50") - 50) * unitScale;
       e.launch ??= Math.min(start + heroShift, end - 0.08);
       if (selfCasts.has(e.id) || e.id >= 48) e.launch = 0.22 + heroShift;
       drawCast(ctx, e, t, w, h, e.launch, end);
@@ -360,10 +363,10 @@ function renderFX() {
       }
       continue;
     }
-    const p = Math.min(1, t / 0.4);
-    const curve = 0.12 + e.lane * 0.12;
-    const x = w * (start + (end - start) * p),
-      y = h * (0.56 - curve * Math.sin(p * Math.PI));
+    if (rev) {
+      drawCast(ctx, e, t, w, h, 0.72, e.phase ? 0.78 : end);
+      continue;
+    }
     ctx.save();
     ctx.lineCap = "round";
     function glow(x, y, r, alpha) {
@@ -410,51 +413,6 @@ function renderFX() {
       ctx.restore();
       continue;
     }
-    if (rev && [1, 2, 4, 6, 9].includes(b.k)) {
-      fragments(ctx, w * end, h * 0.56, h, t, e.color, -1, e.angle);
-      blade(ctx, w, h, t, rev, e.color, end);
-      ctx.restore();
-      continue;
-    }
-    if (p < 1) {
-      for (let j = 20; j >= 0; j--) {
-        const f = Math.max(0, p - j * 0.013);
-        glow(
-          w * (start + (end - start) * f),
-          h * (0.56 - curve * Math.sin(f * Math.PI)) +
-            Math.sin(j * 4 + t * 10) * j * 0.35,
-          3 + (20 - j) * 0.62,
-          0.75,
-        );
-      }
-      glow(x, y, 27, 0.63);
-    }
-    if (p === 1) {
-      const a = (t - 0.4) / 0.6;
-      if (!e.hit) {
-        e.hit = true;
-        $(rev ? "#hero .actor" : "#monster .actor").animate(
-          [{ filter: "brightness(2.2)" }, { filter: "brightness(1)" }],
-          180,
-        );
-      }
-      glow(x, y, Math.max(1, h * 0.28 * (1 - a)), Math.max(0, 0.95 - a));
-      fragments(ctx, x, y, h, a, e.color, school(e.id), e.angle);
-      ctx.translate(x, y);
-      ctx.rotate(e.angle);
-      ctx.strokeStyle = e.color;
-      ctx.lineWidth = 1.5;
-      for (let j = 0; j < 16; j++) {
-        ctx.rotate(pi / 16);
-        const r = (1 - (1 - a) ** 3) * (18 + (j % 7) * 12);
-        ctx.globalAlpha = Math.max(0, 1 - a);
-        ctx.beginPath();
-        ctx.moveTo(r, 0);
-        ctx.lineTo(r + 11 * (1 - a), 0);
-        ctx.stroke();
-      }
-    }
-    ctx.restore();
   }
   if (effects.length) requestAnimationFrame(renderFX);
   else animating = false;

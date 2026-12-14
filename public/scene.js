@@ -151,6 +151,7 @@ function weather() {
           element,
         );
       }
+      if (b.next <= 10) telegraph(ctx, w, h, 1 - (b.next - delta) / 10);
       if (b.next <= 7)
         circle(
           ctx,
@@ -159,7 +160,7 @@ function weather() {
           Math.min(w * 0.1, h * 0.18),
           -t,
           1 - (b.next - delta) / 7,
-          "#ff8052",
+          foeColors[b.k],
         );
     }
   }
@@ -210,45 +211,6 @@ function circle(c, x, y, r, time, p, color, element = -1) {
   }
   c.restore();
 }
-function fragments(c, x, y, h, t, color, type, seed) {
-  c.save();
-  c.translate(x, y);
-  c.fillStyle = color;
-  c.strokeStyle = color;
-  c.globalAlpha = (1 - t) ** 1.5;
-  const size = Math.max(0.65, h / 350);
-  for (let i = 0; i < 15; i++) {
-    const angle = seed + i * 2.4;
-    const dist = (1 - (1 - t) ** 3) * (22 + (i % 6) * 13) * size;
-    c.save();
-    c.translate(
-      Math.cos(angle) * dist,
-      Math.sin(angle) * dist + size * (type === 0 ? -60 * t : 75 * t * t),
-    );
-    c.rotate(angle + t * 3);
-    c.scale(size, size);
-    c.beginPath();
-    if (type === 1) {
-      c.moveTo(-9, 0);
-      c.lineTo(1, -3);
-      c.lineTo(13, 0);
-      c.lineTo(3, 2);
-      c.closePath();
-      c.fill();
-    } else if (type === 2) {
-      c.arc(0, 0, 1 + (i % 5), 0, Math.PI * 2);
-      c.stroke();
-    } else {
-      c.ellipse(0, 0, 1 + (i % 5), 1.4, 0, 0, Math.PI * 2);
-      c.fill();
-    }
-    c.restore();
-  }
-  c.restore();
-}
-document.addEventListener("visibilitychange", weather);
-
-// Animate a small shower of sparks inside the item frame, including relics.
 function revealItem(el, strong = false) {
   if (!el?.isConnected || subtle()) return;
   const count = strong ? 16 : 9;

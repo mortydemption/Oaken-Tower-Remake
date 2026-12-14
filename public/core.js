@@ -198,18 +198,144 @@ const foes = [
 ];
 const traits = [
   "",
-  "При ударе лечится на 3",
-  "Начинает с 20 щита",
-  "С каждым ударом +2 силы",
-  "Каждый третий удар двойной",
-  "Каждый второй удар даёт 12 щита",
-  "После каждого удара получает 8 щита",
-  "Каждый второй удар на 40% сильнее",
-  "Теряя половину здоровья, усиливает удары на 25%",
-  "Начинает с 32 щита",
-  "При каждом ударе задерживает срабатывание предметов на 0,2 с",
-  "Один раз возвращается с 15% здоровья",
+  "Лечится на 3, если укус пробил щит",
+  "Начинает с 20 щита. Каждый второй удар восстанавливает 8 щита, если враг не горит",
+  "За несбитый удар получает +3 силы. Активируйте руны двух школ или оружие и броню между ударами",
+  "Каждый третий удар наносит двойной урон. При 12 ед. щита или больше множитель падает до ×1,25",
+  "Каждый второй удар накладывает проклятие на лидера по прямому урону. Соседняя броня или две школы рун снимают его",
+  "Каждый удар даёт 18 щита. Сбейте защиту тремя источниками урона (горение тоже считается) или накопите 3 яда",
+  "Каждый второй удар сильнее на 40% и задерживает верхний ряд на 0,6 с. Горение снимает оба бонуса и наносит ещё 5 урона в секунду",
+  "При половине здоровья навсегда усиливает удары на 25%. Срабатывание руны льда до перехода снижает прибавку до 15%",
+  "Начинает с 32 щита. Каждый второй удар с целым щитом сильнее на 20%",
+  "При ударе задерживает предметы на 0,2 с. Руны огня не замерзают",
+  "Один раз возрождается с 15% здоровья. При 6 ед. яда или одновременных горении и яде вернёт только 6%",
 ];
+const enemyMoves = [
+  "",
+  "Кровавый клык",
+  "Корни чащи",
+  "Разлом",
+  "Снежный бросок",
+  "Чёрная корона",
+  "Золотое перо",
+  "Дыхание зимы",
+  "Пепельный дождь",
+  "Железная поступь",
+  "Ледяная печать",
+  "Второе солнце",
+];
+const countBits = (n) => {
+  let total = 0;
+  while (n) {
+    n &= n - 1;
+    total++;
+  }
+  return total;
+};
+function enemyIntent(s, b) {
+  const k = b.k,
+    odd = b.hits % 2 === 1;
+  const two = countBits(b.schoolsUsed) >= 2;
+  const warded = k === 5 && odd && (two || near(s, b.mark, armour).length > 0);
+  const counter =
+    k === 6
+      ? countBits(b.sources) + Number(!!b.fire) >= 3 || b.poison >= 3
+      : k === 3
+        ? two || b.forms === 3
+        : k === 5
+          ? warded
+          : k === 4
+            ? b.shield >= 12
+            : k === 7 || k === 2
+              ? b.fire > 0
+              : k === 9
+                ? !b.armor
+                : k === 8
+                  ? b.chilled
+                  : k === 11
+                    ? b.poison >= 6 || !!(b.fire && b.poison)
+                    : k === 1
+                      ? b.shield >= b.atk
+                      : false;
+  const special =
+    k === 4 ? b.hits % 3 === 2 : [2, 5, 7, 9].includes(k) ? odd : true;
+  const name = special
+    ? enemyMoves[k]
+    : ["", "", "Ветвь", "", "Рывок", "Метка", "", "Взмах", "", "Лапа"][k];
+  let factor = 1;
+  if (special) {
+    if (k === 4) factor = counter ? 1.25 : 2;
+    if (k === 7 && !counter) factor = 1.4;
+    if (k === 9 && !counter) factor = 1.2;
+    if (k === 5 && !counter) factor = b.enemy * 2 <= b.max ? 1.35 : 1.2;
+  }
+  return {
+    name,
+    special,
+    counter,
+    damage: Math.round(b.atk * factor),
+    target: b.mark,
+  };
+}
+function strikeEnemy(s, b, move) {
+  const { k } = b,
+    notes = [];
+  const shield = (n) => {
+    b.armor += n;
+    notes.push("щит врага +" + n);
+  };
+  if (s.hunt === 2)
+    b.enemy = Math.min(b.max, b.enemy + Math.ceil(b.max * 0.08));
+  if (s.hunt === 5) shield(Math.ceil(b.max * 0.1));
+  if (k === 1 && !move.counter) {
+    const gain = Math.min(3, b.max - b.enemy);
+    b.enemy += gain;
+    if (gain) notes.push("лечение +" + gain);
+  }
+  if (k === 2 && move.special && !move.counter) shield(8);
+  if (k === 6 && !move.counter) shield(18);
+  if (k === 3 && !move.counter) {
+    b.atk += 3;
+    notes.push("сила +3");
+  }
+  if (k === 5) {
+    if (!move.special) {
+      b.mark = b.totals.reduce(
+        (best, x, j) =>
+          s.slots[j] && (best < 0 || x.damage > b.totals[best].damage)
+            ? j
+            : best,
+        -1,
+      );
+      if (b.mark >= 0) notes.push("цель — " + items[s.slots[b.mark].id][0]);
+    } else if (!move.counter) {
+      shield(16);
+      if (b.mark >= 0) {
+        b.ready[b.mark] += 9;
+        notes.push(items[s.slots[b.mark].id][0] + " +0,9 с");
+      }
+    }
+  }
+  if (k === 7 && move.special && !move.counter) {
+    for (let i = 0; i < 4; i++) b.ready[i] += 6;
+    notes.push("верхний ряд +0,6 с");
+  }
+  if (k === 10) {
+    b.ready = b.ready.map((v, i) => (school(s.slots[i]?.id) === 0 ? v : v + 2));
+    notes.push("задержка +0,2 с кроме рун огня");
+  }
+  if (move.special && [1, 2, 3, 4, 5, 6, 7, 9].includes(k)) {
+    b.threats++;
+    if (move.counter) {
+      b.breaks++;
+      notes.push(k === 4 ? "удар смягчён" : "бонус сорван");
+    }
+  }
+  b.forms = b.schoolsUsed = b.sources = 0;
+  b.hits++;
+  b.next = b.delay;
+  return notes;
+}
 const perks = [
   ["Бастион", "Начинайте бой с 18 щита."],
   ["Натиск", "Прямой урон выше на 18%."],
@@ -354,6 +480,13 @@ function setup(s) {
       3 * (Number(s.perks.includes(5)) + build.relic[7]),
     ),
     hits: 0,
+    threats: 0,
+    breaks: 0,
+    sources: 0,
+    forms: 0,
+    schoolsUsed: 0,
+    mark: -1,
+    chilled: false,
     lastCast: Array(s.slots.length).fill(0),
     ready: s.slots.map((x) =>
       x
@@ -606,43 +739,65 @@ function tick(s, b) {
       id === 33 ? Math.min(damage, Math.max(0, b.armor - hit - damage)) : 0;
     hit += damage + sunder;
     gear.dealt = damage + sunder;
+    if (b.k === 6 && gear.dealt > 0) b.sources |= 1 << i;
+    if (b.k === 3 || b.k === 5) {
+      if (weapon(id)) b.forms |= 1;
+      if (armour(id)) b.forms |= 2;
+      if (school(id) >= 0) b.schoolsUsed |= 1 << school(id);
+    }
+    if (b.k === 8 && school(id) === 1) b.chilled = true;
     totals[i].damage += damage + sunder;
   }
   const burn =
       t % 10 === 0 && b.fire
-        ? (b.harmony[0] ? 9 : 3) + 2 * b.build.relic[2]
+        ? (b.harmony[0] ? 9 : 3) + (b.k === 7 ? 5 : 0) + 2 * b.build.relic[2]
         : 0,
     poison = t % 10 === 0 ? b.poison : 0;
   b.dot += burn + poison;
+  const highKing = b.k === 5 && b.enemy * 2 > b.max;
   const blocked = Math.min(hit + burn, b.armor);
   b.armor -= blocked;
   b.enemy = Math.max(0, b.enemy - hit - burn + blocked - poison);
+  let phase = null,
+    attack = null;
   if (!b.enemy && b.k === 11 && !b.reborn) {
     b.reborn = true;
-    b.enemy = Math.ceil(0.15 * b.max);
+    const weak = enemyIntent(s, b).counter;
+    b.enemy = Math.ceil((weak ? 0.06 : 0.15) * b.max);
+    phase =
+      (weak ? "Ослабленное возрождение" : "Возрождение") +
+      " · +" +
+      b.enemy +
+      " здоровья";
   }
-  if (b.k === 8 && !b.rage && b.enemy * 2 <= b.max) {
+  if (highKing && b.enemy > 0 && b.enemy * 2 <= b.max)
+    phase = "Ночь короля · проклятие +35%";
+  if (b.k === 8 && b.enemy > 0 && !b.rage && b.enemy * 2 <= b.max) {
     b.rage = true;
-    b.atk = Math.round(b.atk * 1.25);
+    b.atk = Math.round(b.atk * (b.chilled ? 1.15 : 1.25));
+    phase = b.chilled ? "Остывший пепел · сила +15%" : "Ярость · сила +25%";
   }
   b.next += slow - 1;
   if (!b.next && b.enemy) {
-    b.next = b.delay;
-    b.hits++;
-    if (s.hunt === 2)
-      b.enemy = Math.min(b.max, b.enemy + Math.ceil(b.max * 0.08));
-    if (s.hunt === 5) b.armor += Math.ceil(b.max * 0.1);
-    ret = b.atk * (b.k === 4 && b.hits % 3 === 0 ? 2 : 1);
-    if (b.k === 6) b.armor += 8;
-    if (b.k === 7 && b.hits % 2 === 0) ret = Math.round(ret * 1.4);
-    if (b.k === 10) b.ready = b.ready.map((v) => v + 2);
+    attack = enemyIntent(s, b);
+    ret = attack.damage;
+    attack.notes = strikeEnemy(s, b, attack);
     absorb = Math.min(b.shield, ret);
     b.shield -= absorb;
     b.hp = Math.max(0, b.hp - ret + absorb);
-    if (b.k === 1) b.enemy = Math.min(b.max, b.enemy + 3);
-    if (b.k === 3) b.atk += 2;
-    if (b.k === 5 && b.hits % 2 === 0) b.armor += 12;
   }
   if (t >= b.deadline && b.enemy) b.hp = 0;
-  return { fired, hit, ret, heal, guard, absorb, poison, burn, blocked };
+  return {
+    fired,
+    hit,
+    ret,
+    heal,
+    guard,
+    absorb,
+    poison,
+    burn,
+    blocked,
+    attack,
+    phase,
+  };
 }

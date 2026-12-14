@@ -52,7 +52,7 @@ function drawCast(c, e, t, w, h, start, end) {
     tau = Math.PI * 2,
     { sin, cos } = Math;
   const clamp = (x) => Math.max(0, Math.min(1, x)),
-    impact = impactTime(id);
+    impact = e.foe ? foeImpact[e.foe] : impactTime(id);
   const p = clamp(t / impact),
     q = clamp((t - impact) / (1 - impact));
   const unit = Math.min(h / 240, w / 380);
@@ -61,9 +61,13 @@ function drawCast(c, e, t, w, h, start, end) {
   if (p === 1) e.land ??= end;
   const x = self ? left : (w * (e.land ?? end)) / unit;
   const y = (h * 0.56) / unit - e.lane * 18;
-  const tint = id >= 48 ? gearColor(id) : colors[k] || "#dfedff",
+  const tint = e.foe
+      ? foeColors[e.foe]
+      : id >= 48
+        ? gearColor(id)
+        : colors[k] || "#dfedff",
     ink =
-      id >= 48
+      e.foe || id >= 48
         ? tint
         : ["#ff5317", "#26aeff", "#55ce57", "#9956ff"][k] || "#8eacdb";
   const white = "#fff9dd",
@@ -792,6 +796,31 @@ function drawCast(c, e, t, w, h, start, end) {
         gem(u, y - 6, 0.92, 5, 1, "#ffa350", strength);
       }
     }
+  }
+  if (e.foe) {
+    enemyArt({
+      e,
+      c,
+      t,
+      p,
+      q,
+      origin,
+      ray,
+      path,
+      points,
+      ring,
+      gem,
+      light,
+      star,
+      burst,
+      bolt,
+      sweep,
+      clamp,
+      tint,
+      white,
+    });
+    c.restore();
+    return;
   }
   if (id >= 48) {
     drawGear({

@@ -3652,3 +3652,337 @@ body:not(.combat) #reactionStrip {
     font-size: 12px;
   }
 }
+
+#scout {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 3;
+  height: 38px;
+  width: 100%;
+  font: 14px r;
+  letter-spacing: 0.025em;
+  background: linear-gradient(
+    90deg,
+    #14252b55,
+    #14252bf2 35%,
+    #14252bf2 65%,
+    #14252b55
+  );
+  color: #ffdfab;
+  border: 0;
+  border-top: 1px solid #e6d2a236;
+  border-radius: 0;
+}
+#scout.bossRound {
+  background: linear-gradient(90deg, #281a2399, #562430, #281a2399);
+  color: #ffe5b2;
+}
+.combat #scout,
+.combat #title,
+#intent {
+  display: none;
+}
+.combat #intent {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+  height: 43px;
+  padding: 4px 10px;
+  border: 1px solid #9d7653;
+  border-radius: 6px;
+  background: linear-gradient(105deg, #432722, #23262c);
+  color: #ffe5af;
+  font: 14px r;
+}
+#intent strong,
+#intent small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#intent small {
+  font: 13px r;
+  color: #f4c1aa;
+}
+.combat #intent.soon {
+  border-color: #ff9967;
+  background: #702e22;
+}
+.combat #intent.safe {
+  border-color: #58b79e;
+  background: #153e38;
+  color: #fff6d2;
+}
+#intent.safe small {
+  color: #9ce6cc;
+}
+.combat #hero .hp i:after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  background: repeating-linear-gradient(
+    -45deg,
+    #ffb36b99 0 3px,
+    #6d2716aa 3px 6px
+  );
+  width: var(--loss);
+  transition: width 0.12s;
+}
+.combat .slot.cursed {
+  outline: 2px solid #db97ff;
+  outline-offset: -2px;
+}
+.slot.cursed:after {
+  content: "◆";
+  color: #ffdfff;
+  position: absolute;
+  bottom: 7px;
+  right: 3px;
+  font-size: 15px;
+  line-height: 1;
+  background: #531778;
+  border-radius: 100%;
+  padding: 3px;
+}
+.slot.cursed.cleansed:after {
+  content: "✓";
+  background: #1f6657;
+  color: white;
+}
+.combat .slot.cleansed {
+  outline-color: #6ce5bc;
+}
+.map button[data-boss] {
+  padding: 7px;
+  font-size: 15px;
+  background: #102126de;
+  color: #ffe2a4;
+  width: auto;
+  margin-top: 3px;
+}
+.duel {
+  position: relative;
+  aspect-ratio: 2;
+  overflow: hidden;
+  background-size: cover;
+  background-position: center;
+  border-radius: 7px;
+  border: 1px solid #a88d5d;
+}
+.duel:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#05171bbe, #12182044, #09151aa6);
+}
+.duel span {
+  position: absolute;
+  inset: 7px 0 auto;
+  text-align: center;
+  color: #ffe4a7;
+  font: 14px r;
+  text-shadow: 0 1px 3px #000;
+}
+.duel canvas {
+  position: absolute;
+  width: 44%;
+  bottom: 8%;
+  left: 0;
+  filter: drop-shadow(1px 3px 4px #0009);
+}
+.duel canvas:nth-child(2) {
+  left: 56%;
+}
+.duel canvas:nth-child(3) {
+  width: 100%;
+  bottom: 0;
+  mix-blend-mode: screen;
+  filter: none;
+}
+.scoutNav {
+  display: flex;
+  gap: 7px;
+  margin: 8px 0 14px;
+}
+.scoutNav button {
+  margin: 0;
+  padding: 2px 7px;
+  height: 42px;
+  font-size: 15px;
+}
+.scoutNav button:not(#bossJump) {
+  font-size: 23px;
+  width: 46px;
+  flex: none;
+}
+.scoutNav button:disabled {
+  opacity: 0.4;
+}
+.opponentGuide h3 {
+  font: 20px/1.18 p;
+  color: #ffe3ad;
+  margin: 14px 0 7px;
+}
+.opponentGuide p {
+  margin: 6px 0 10px;
+  font: 15px/1.4 Arial;
+}
+.forecast {
+  display: flex;
+  gap: 10px;
+  border-top: 1px solid #fff2;
+  padding: 7px 0;
+  font: 14px r;
+}
+.forecast time {
+  color: #e6c585;
+  width: 50px;
+  flex: none;
+}
+.forecast b {
+  margin-left: auto;
+  white-space: nowrap;
+  color: #ffd1be;
+}
+.opponentGuide small {
+  display: block;
+  color: #b5d5d5;
+  font: 13px/1.35 Arial;
+}
+dialog:has(.opponentGuide) > .line:first-child {
+  position: sticky;
+  top: -26px;
+  z-index: 2;
+  margin: -6px 0 8px;
+  background: #1e3038;
+  padding: 7px 0;
+}
+@media (max-width: 960px) {
+  .combat .inventory {
+    min-height: 52px;
+    gap: 6px;
+  }
+  .combat #intent {
+    font-size: 13px;
+    min-height: 43px;
+  }
+}
+@media (max-width: 700px) {
+  #scout {
+    height: 34px;
+    padding: 4px;
+    font-size: 13px;
+  }
+  .combat .inventory {
+    margin: 4px 0;
+    min-height: 44px;
+  }
+  .combat #intent {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    padding: 4px 6px;
+    justify-content: center;
+  }
+  #intent strong,
+  #intent small {
+    max-width: 100%;
+  }
+  #intent small {
+    font-size: 11px;
+  }
+  .combat #manual {
+    display: none;
+  }
+  dialog:has(.opponentGuide) > .line:first-child {
+    top: -18px;
+  }
+}
+@media (max-width: 390px) {
+  .combat #resonance {
+    display: none;
+  }
+  .combat #intent {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+  }
+}
+@media (max-height: 500px) and (max-width: 960px) {
+  .combat .inventory {
+    position: absolute;
+    bottom: calc(100% + 32px);
+    left: 2%;
+    right: 2%;
+    z-index: 5;
+    pointer-events: none;
+  }
+  .combat .inventory #intent {
+    pointer-events: auto;
+    min-height: 34px;
+    height: 34px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-around;
+    opacity: 0.94;
+  }
+  .combat .inventory :is(#resonance, #manual) {
+    display: none;
+  }
+  .duel {
+    max-width: 290px;
+    margin: auto;
+  }
+}
+.combat .slot.frozenTarget {
+  outline: 2px solid #85d7ff;
+  outline-offset: -3px;
+  background-image: linear-gradient(#488bbaab, #102335);
+}
+.draftBox {
+  margin: 9px 0;
+  padding: 0 8px;
+  background: #0b2027;
+  border: 1px solid #786745;
+  border-radius: 6px;
+}
+.draftBox summary {
+  padding: 12px 0;
+  color: #ffde9a;
+  font: 15px r;
+  cursor: pointer;
+}
+.draft {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.draft button {
+  padding: 2px;
+  margin: 0;
+  min-height: 47px;
+  background: #09151a;
+}
+.draft button[aria-pressed="true"] {
+  outline: 2px solid #ffce78;
+}
+.draft .item {
+  width: 42px;
+  height: 42px;
+  margin: auto;
+}
+#formation {
+  padding-bottom: 10px;
+}
+#formation button {
+  font-size: 15px;
+}
+#useDraft {
+  color: #ffdb92;
+  border-color: #e3b861;
+}
