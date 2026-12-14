@@ -94,10 +94,12 @@ function historyModal() {
       '<div class="duo lab" id="libraryNav">' +
         btn("designs", "Книга сборок") +
         btn("backup", "Копия профиля") +
+        btn("weekly", "Вызов недели") +
         "</div>",
     );
   $("#designs").onclick = designList;
   $("#backup").onclick = vault;
+  $("#weekly").onclick = () => weekly();
   dialog.querySelectorAll(".record").forEach((el, i) => {
     el.tabIndex = 0;
     el.setAttribute("role", "button");
@@ -189,6 +191,11 @@ function initRealm() {
               playMode(game),
           },
     );
+    dialog.insertAdjacentHTML(
+      "beforeend",
+      btn("weekDay", "Вызов недели · архив"),
+    );
+    $("#weekDay").onclick = () => weekly();
   };
   $("#archive").onclick = codex;
   $("#history").onclick = historyModal;

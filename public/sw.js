@@ -1,6 +1,6 @@
 const shellHash =
-  "6e6caffa2f7cd4d61f94d25673a9a2d5fe21ff3fa6e5afea2680ca5a08046c77";
-const version = "runosvet-v25-" + shellHash.slice(0, 12);
+  "604558c73799e51f8536c96c124c3a0b8050e4f849bd87e8090c83908dc3d57a";
+const version = "runosvet-v26-" + shellHash.slice(0, 12);
 const files = [
   "./",
   "index.html",
@@ -30,6 +30,8 @@ const files = [
   "crossing.css",
   "siege.js",
   "siege.css",
+  "weekly.js",
+  "weekly.css",
   "ui.js",
   "interface.js",
   "interface.css",

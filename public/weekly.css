@@ -1,0 +1,44 @@
+.weekHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  font-size: 14px;
+}
+.weekly button[aria-pressed="true"] {
+  background: #194044;
+  border-color: #f4ce83;
+  box-shadow: inset 0 0 0 1px #efc475;
+}
+.weekly .duo .item,
+.weekPick .item {
+  display: block;
+  margin: auto;
+  width: 38px;
+  height: 38px;
+}
+.weekly input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  font: 16px monospace;
+  padding: 9px 4px;
+  background: #07181e;
+  color: #f8daa1;
+  border: 1px solid #876c44;
+}
+.weekly .duo button {
+  padding: 7px;
+  overflow-wrap: anywhere;
+}
+.weekly button small {
+  margin: 4px 0;
+}
+.weekPick {
+  text-align: center;
+  border: 1px solid #816441;
+  padding: 7px;
+}
+.weekly .labActions {
+  position: sticky;
+}

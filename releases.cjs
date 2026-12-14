@@ -249,6 +249,68 @@ cases[25] = async (p, tap) => {
   assert(await p.evaluate(() => cityRead().siege.paused));
 };
 
+cases[26] = async (p, tap) => {
+  await tap("#history");
+  await tap("#weekly");
+  const code = await p.evaluate(() => {
+    const saved = localStorage.runosvet;
+    let first;
+    for (let n = 0; n <= Math.min(weekAt(), 24); n++) {
+      const solutions = new Set();
+      for (let path = 0; path < 2 && solutions.size < 2; path++)
+        for (let i = 0; i < 16; i++) {
+          const w = weekBoard(n);
+          w.path = path;
+          w.gift = i % 2;
+          for (const id of [5, 6, 1, w.stock[i], 9, 0]) weekBuy(w, id);
+          const code = weekCode(w);
+          if (weekTrial(w).stars === 3) {
+            solutions.add(code.split("-")[3]);
+            first = code;
+          }
+          if (
+            JSON.stringify(weekGame(w)) !==
+            JSON.stringify(weekGame(readWeek(code)))
+          )
+            throw Error("roundtrip");
+        }
+      if (solutions.size < 2) throw Error("solutions " + n);
+    }
+    if (saved !== localStorage.runosvet) throw Error("save");
+    for (const bad of [
+      "R1-0-10-" + "zz".repeat(10),
+      first + "1",
+      "R2-1",
+      first.replace(/-.{20}$/, "-" + "00".repeat(10)),
+    ]) {
+      let ok = false;
+      try {
+        readWeek(bad);
+      } catch {
+        ok = true;
+      }
+      if (!ok) throw Error("invalid");
+    }
+    return first;
+  });
+  await tap('[data-buyweek="5"]');
+  await tap('[data-tile="0"]');
+  await tap('[data-tile="1"]');
+  await p.fill("#weekString", code);
+  await tap("#weekLoad");
+  await tap("#weekRun");
+  assert.equal(
+    await p.evaluate(() => validateProfile(profileRead()).data.rvWeeks[0]),
+    code,
+  );
+  await tap("#weekPrev");
+  await tap("#weekNext");
+  await tap("#weekBest");
+  assert.equal(await p.inputValue("#weekString"), code);
+  await p.setViewportSize({ width: 932, height: 350 });
+  assert(await p.evaluate(() => dialog.scrollWidth <= dialog.clientWidth + 2));
+};
+
 (async () => {
   const browser = await (process.env.WEBKIT ? webkit : chromium).launch();
   try {
