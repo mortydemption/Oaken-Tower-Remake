@@ -13,7 +13,7 @@ const items = [
   ["Льдинка", (l) => `${7 * l} урона. Если есть щит — ${11 * l}.`, 3, 25],
   [
     "Эгида",
-    (l) => `Даёт ${7 * l} щита. Остаток сохраняется до конца боя.`,
+    (l) => `Даёт ${6 * l} щита. Остаток сохраняется до конца боя.`,
     3,
     30,
   ],
@@ -84,7 +84,7 @@ const items = [
   ],
   [
     "Жаровня",
-    (l) => l * 8 + " урона. Если враг горит, даёт " + l * 7 + " щита.",
+    (l) => l * 8 + " урона. Если враг горит, даёт " + l * 9 + " щита.",
     4,
     27,
   ],
@@ -96,7 +96,7 @@ const items = [
   ],
   [
     "Перезвон",
-    (l) => l * 3 + " щита. Ускоряет ледяные руны на 0,4 с, кроме себя.",
+    (l) => l * 2 + " щита. Ускоряет ледяные руны на 0,4 с, кроме себя.",
     4,
     28,
   ],
@@ -416,7 +416,7 @@ function roll(s) {
 }
 const limit = 400;
 const blessings = [
-  "Любая руна огня поджигает на 1,6 с и даёт 4 щита. Горение наносит 9 урона в секунду. Прямой урон рун огня выше на 20%.",
+  "Любая руна огня поджигает на 1,6 с и даёт 6 ед. щита. Горение наносит 9 урона в секунду. Прямой урон рун огня выше на 20%.",
   "В начале боя добавляет 3 щита.",
   "Предел яда повышается с 10 до 12.",
   "Прямой урон рун эфира повышен на 25%.",
@@ -439,11 +439,13 @@ function setup(s) {
   const max = Math.round(
     (99 + 42 * (r - 1) + 7.65 * r * r) *
       (r >= 5 ? 1.04 : 1) *
+      (s.hero == null ? 1 : 1 + Math.min(0.215, r * 0.026)) *
       [1, 1, 1.1, 1.52, 1.12, 1.16, 1.14, 1.25, 1.13, 1.09, 1, 1.16][r - 1],
   );
   const delay = k === 4 ? 24 : 32;
   const battle = {
     deadline: limit,
+    gift: initGift(s),
     hp,
     build,
     harmony,
@@ -554,7 +556,7 @@ function tick(s, b) {
         break;
 
       case 5:
-        g = power(7);
+        g = power(6);
         break;
       case 6:
         g = power(3);
@@ -579,11 +581,11 @@ function tick(s, b) {
         h = power(2);
         break;
       case 19:
-        if (b.fire) g = power(7);
+        if (b.fire) g = power(9);
         break;
       case 21:
       case 29:
-        if (id === 21) g = power(3);
+        if (id === 21) g = power(2);
         slots.forEach((x, j) => {
           if (x && j !== i && (id === 29 || school(x.id) === 1))
             b.ready[j] = Math.max(
@@ -615,7 +617,7 @@ function tick(s, b) {
     }
     h += gear.h;
     g += gear.g;
-    if (b.harmony[0] && school(id) === 0) g += 4;
+    if (b.harmony[0] && school(id) === 0) g += 6;
     heal += h;
     guard += g;
     totals[i].guard += g;
@@ -641,6 +643,7 @@ function tick(s, b) {
     totals[i].heal += h;
   }
   b.shield += guard;
+  if (b.gift) b.gift.surplus += Math.max(0, heal + b.hp - b.top);
   heal = Math.min(heal, b.top - b.hp);
   b.hp += heal;
   for (const { i, id, m, gear } of fired) {
@@ -754,6 +757,14 @@ function tick(s, b) {
     if (b.k === 8 && school(id) === 1) b.chilled = true;
     totals[i].damage += damage + sunder;
   }
+  const gift = invoke(s, b, fired);
+  if (gift) {
+    hit += gift.damage;
+    guard += gift.guard;
+    heal += gift.heal;
+    b.hp += gift.heal;
+    b.shield += gift.guard;
+  }
   const burn =
       t % 10 === 0 && b.fire
         ? (b.harmony[0] ? 9 : 3) + (b.k === 7 ? 5 : 0) + 2 * b.build.relic[2]
@@ -789,12 +800,20 @@ function tick(s, b) {
     ret = attack.damage;
     attack.notes = strikeEnemy(s, b, attack);
     absorb = Math.min(b.shield, ret);
+    if (s.hero === 1) {
+      b.gift.charge = Math.min(
+        b.gift.spec.limit,
+        b.gift.charge + 2 + Number(absorb > 0),
+      );
+      b.gift.blocked = absorb;
+    }
     b.shield -= absorb;
     b.hp = Math.max(0, b.hp - ret + absorb);
   }
   if (t >= b.deadline && b.enemy) b.hp = 0;
   return {
     fired,
+    gift,
     hit,
     ret,
     heal,

@@ -29,6 +29,7 @@ const {
   fs.readFileSync("public/core.js", "utf8") +
     fs.readFileSync("public/equipment.js", "utf8") +
     fs.readFileSync("public/paths.js", "utf8") +
+    fs.readFileSync("public/mastery.js", "utf8") +
     fs.readFileSync("public/guild.js", "utf8") +
     ";return {fresh,setup,tick,roll,items,links,migrate,relicLevel,embark,planRoad,takePendant,settleRoad,currentSite,planVisit,acceptVisit,synergies,service,settleGuild,validGuild,availableHunts,setSeal,practice,earned}",
 )();
@@ -270,6 +271,9 @@ for (let mode of [
       daily: "test",
       seed: Math.imul(run + 42, 2654435761) >>> 0,
     };
+    s.talents = Array(3).fill(
+      Number(process.env.BRANCH ?? Math.floor(run / 3) % 3),
+    );
     if (run % 2) s.shop = roll(s);
     while (s.lives && s.round <= 12) {
       for (let j = 0; j < 8; j++) {

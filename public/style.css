@@ -4179,3 +4179,165 @@ dialog:has(.roadHistory) > .line:first-child {
     min-width: 0;
   }
 }
+#calling:not([hidden]) {
+  display: flex;
+  width: 100%;
+  gap: 9px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 42px;
+  margin-top: 6px;
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--t) 40%, transparent);
+  background: linear-gradient(90deg, #121d28, #203037);
+  font-size: 14px;
+  color: var(--t);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+#calling span {
+  margin-left: auto;
+  color: #eff2ef;
+  font-size: 13px;
+}
+#calling b {
+  font-size: 13px;
+}
+#calling.newRank b {
+  color: #ffda90;
+}
+#calling.newRank b:before {
+  content: "◆ ";
+  font-size: 10px;
+}
+.combat #calling:before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--fill);
+  background: var(--t);
+  opacity: 0.21;
+  z-index: -1;
+}
+.combat #calling.newRank b:before {
+  content: none;
+}
+.combat #calling.newRank b {
+  color: inherit;
+}
+#talentTree {
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: left;
+}
+.giftName {
+  display: flex;
+  align-items: center;
+  color: var(--t);
+  gap: 8px;
+  font: 600 19px p;
+  margin-bottom: 6px;
+}
+#talentTree summary {
+  color: var(--t);
+  cursor: pointer;
+  padding: 8px 0;
+}
+#talentTree small {
+  font-size: 13px;
+  color: #c1ced1;
+}
+#ranks {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+#talentTree button {
+  min-height: 44px;
+  font-size: 14px;
+  padding: 7px;
+  margin-top: 7px;
+  line-height: 1.35;
+}
+#talentTree button[aria-pressed="true"] {
+  border-color: var(--t);
+  background: #263941;
+  box-shadow: inset 3px 0 var(--t);
+}
+#talentTree button[disabled] {
+  opacity: 0.9;
+}
+#talentList button {
+  text-align: left;
+  display: grid;
+  gap: 3px;
+  padding: 9px 12px;
+}
+#talentList button[aria-pressed="true"] b:before {
+  content: "✓ ";
+}
+#talentList b {
+  color: var(--t);
+}
+#choiceStats {
+  color: #ffde9e;
+  margin-top: 10px;
+  text-align: center;
+  font-size: 13px;
+}
+dialog:has(#talentTree) {
+  padding: 0 18px 10px;
+  width: min(475px, 95vw);
+  max-height: 94svh;
+}
+dialog:has(#talentTree) > .line {
+  position: sticky;
+  top: 0;
+  padding: 10px 0;
+  margin-bottom: 0;
+  background: #14232b;
+  z-index: 1;
+}
+dialog:has(#talentTree) #close {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+}
+#learn {
+  position: sticky;
+  bottom: 0;
+  min-height: 46px;
+  box-shadow: 0 8px 0 4px #14232b;
+}
+@media (max-width: 520px) {
+  #calling:not([hidden]) {
+    padding: 3px 7px;
+    gap: 5px;
+    font-size: 13px;
+  }
+  #calling span {
+    font-size: 12px;
+  }
+  #calling b {
+    font-size: 12px;
+  }
+  #calling svg {
+    width: 22px;
+  }
+  #ranks button {
+    font-size: 12px;
+    padding: 4px;
+  }
+  dialog:has(#talentTree) {
+    padding: 0 12px 10px;
+  }
+  dialog:has(#talentTree) h2 {
+    font-size: 20px;
+  }
+}
+@media (max-width: 370px) {
+  body:not(.combat) #calling span {
+    display: none;
+  }
+}

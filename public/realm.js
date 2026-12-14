@@ -294,13 +294,16 @@ function castFX(id, lane = 0, style = {}) {
     at: sceneNow(),
     lane,
     speed: Math.sqrt(s.speed),
-    color: reverse
-      ? "#ff5e28"
-      : id === -2
-        ? "#69dbff"
-        : id === -3
-          ? "#80ff91"
-          : hue(id),
+    color:
+      id === -4
+        ? callings[style.champion].color
+        : reverse
+          ? "#ff5e28"
+          : id === -2
+            ? "#69dbff"
+            : id === -3
+              ? "#80ff91"
+              : hue(id),
     angle: Math.random() * 6.28,
   });
   if (!animating) {
@@ -343,6 +346,10 @@ function renderFX() {
     const shift = (parseFloat(target.style.left || "50") - 50) * unitScale;
     const end = (rev ? 0.22 : 0.78) + shift,
       start = rev ? 0.72 : Math.min(0.48, 0.22 + (0.23 * h) / w);
+    if (e.id === -4) {
+      giftFX(ctx, e, t, w, h, end);
+      continue;
+    }
     if (e.id >= 0) {
       const heroShift =
         (parseFloat($("#hero .actor").style.left || "50") - 50) * unitScale;

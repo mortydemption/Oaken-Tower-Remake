@@ -123,6 +123,7 @@ function markCast(s, b, e) {
 function practice(state) {
   const game = { ...state, round: 4, hunt: null };
   const battle = setup(game);
+  battle.gift = initGift(state);
   battle.hp = battle.top = 120;
   battle.enemy = battle.max = 100000;
   battle.atk = 25;
@@ -143,7 +144,9 @@ function practice(state) {
     absorbed,
     dot: battle.dot,
     casts: battle.totals.reduce((n, x) => n + x.casts, 0),
-    guard: battle.totals.reduce((n, x) => n + x.guard, 0),
+    guard:
+      battle.totals.reduce((n, x) => n + x.guard, 0) +
+      (battle.gift?.guard || 0),
     damage: battle.totals
       .map((t, i) => ({ id: game.slots[i]?.id, value: t.damage }))
       .filter((o) => o.id != null),
