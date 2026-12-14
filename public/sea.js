@@ -398,6 +398,21 @@ function seaCamp(a, sel = -1, r = null) {
     $("#seaDrop").onclick = () => {
       if (a.slots.filter(Boolean).length < 2)
         return toast("Оставьте одну вещь");
+      if (a.vow?.id === pick.id)
+        return modal(
+          "Снять гравировку?",
+          "Клятва прекратит действие до конца экспедиции.",
+          {
+            Отмена: () => seaCamp(a, sel),
+            "Снять вещь": () => {
+              delete a.vow;
+              a.sold = true;
+              a.slots[sel] = null;
+              refresh();
+            },
+          },
+          false,
+        );
       a.slots[sel] = null;
       refresh();
     };

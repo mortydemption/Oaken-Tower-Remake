@@ -578,6 +578,63 @@ cases[30] = async (p, tap) => {
   assert(await p.isVisible("#resumeSea"));
 };
 
+cases[31] = async (p, tap) => {
+  const found = await p.evaluate(() => {
+    let rnd = 114;
+    const draw = (k) =>
+        ((rnd = (Math.imul(rnd, 1664525) + 1013904223) >>> 0) >>> 8) % k,
+      checks = [];
+    for (let type = 0; type < 3; type++) {
+      let yes = false,
+        no = false;
+      for (let n = 0; n < 1800 && (!yes || !no); n++) {
+        const a = seaNew(0, 42);
+        a.step = 3;
+        a.route = 2;
+        const pool = [
+          52, 5, 0, 4, 6, 1, 9, 19, 14, 12, 15, 7, 11, 21, 25, 50, 57,
+        ];
+        a.slots = [
+          32,
+          ...Array.from(
+            { length: 7 },
+            () => pool.splice(draw(pool.length), 1)[0],
+          ),
+        ].map((id, i) => (i < 3 || draw(4) ? { id, l: 1 + draw(2) } : null));
+        if (!type && n % 2) a.step = 2;
+        if (!type && n % 2)
+          a.slots = [32, 14, 35, 39, 9, 1, 4, 36]
+            .slice(0, 3 + draw(6))
+            .map((id) => ({
+              id,
+              l: draw(3) + 1,
+            }));
+        while (a.slots.length < 8) a.slots.push(null);
+        const first = trial(seaGame(a));
+        a.vow = { id: 32, type };
+        const r = trial(seaGame(a));
+        if (r.win && !first.win) yes = true;
+        if (first.win && !r.win) no = true;
+      }
+      checks.push([yes, no]);
+    }
+    const a = seaNew(0, 17);
+    a.step = 1;
+    a.route = 2;
+    seaSave(a);
+    seaCamp(a);
+    return checks;
+  });
+  assert.deepEqual(found, Array(3).fill([true, true]));
+  await tap(".forgeVow summary");
+  await tap("[data-vow]");
+  assert(await p.isVisible(".etch"));
+  await tap('[data-tile="0"]');
+  await tap("#seaDrop");
+  await p.getByText("Снять вещь", { exact: true }).tap();
+  assert(await p.evaluate(() => seaStore().sold));
+};
+
 (async () => {
   const browser = await (process.env.WEBKIT ? webkit : chromium).launch();
   try {

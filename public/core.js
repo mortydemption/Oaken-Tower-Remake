@@ -766,7 +766,8 @@ function tick(s, b) {
         (b.harmony[3] && school(slots[i].id) === 3 ? 1.25 : 1) *
         (!i && s.perks.includes(4) ? 1.4 : 1),
     );
-    if (s.sea) damage = seaHooks.damage(s, b, i, damage, id);
+    if (s.sea)
+      damage = seaHooks.damage(s, b, i, vowDamage(s, b, i, damage, id), id);
     const sunder =
       id === 33 ? Math.min(damage, Math.max(0, b.armor - hit - damage)) : 0;
     hit += damage + sunder;
@@ -853,6 +854,7 @@ function tick(s, b) {
     ret = attack.damage;
     attack.notes = strikeEnemy(s, b, attack);
     absorb = Math.min(b.shield, ret);
+    if (s.sea && absorb) b.sea.parry = true;
     if (s.hero === 1) {
       b.gift.charge = Math.min(
         b.gift.spec.limit,

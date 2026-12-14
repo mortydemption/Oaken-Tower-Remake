@@ -1,0 +1,19 @@
+.voyage .etch,
+.forgeVow {
+  border: 1px solid #957745;
+  border-radius: 6px;
+  background: linear-gradient(110deg, #48311f, #172c32);
+  padding: 9px;
+  color: #ffdfa0;
+}
+.voyage .etch .item {
+  display: inline-block;
+  vertical-align: middle;
+  height: 40px;
+  width: 40px;
+  margin-right: 8px;
+}
+.voyage .forgeVow summary {
+  padding: 4px;
+  list-style-position: inside;
+}
