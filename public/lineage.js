@@ -47,9 +47,9 @@ function updateCalling(event) {
   const label = event ? spec.name + " · " + event.damage : spec.resource;
   if (event) el.dataset.flash = b.turn + 13;
   if (event || !(b.turn < +el.dataset.flash))
-    el.querySelector("strong").textContent = label;
-  text.textContent = wait ? sec(wait) + " с" : "";
-  value.textContent = g.charge + " / " + spec.limit + " ›";
+    setLabel(el.querySelector("strong"), label);
+  setLabel(text, wait ? sec(wait) + " с" : "");
+  setLabel(value, g.charge + " / " + spec.limit + " ›");
   el.style.setProperty("--fill", (100 * g.charge) / spec.limit + "%");
   if (event && !subtle()) {
     el.animate(
@@ -209,6 +209,7 @@ function openTalents() {
   render();
 }
 // Use the combat clock so pausing, speed and reduced motion match item effects.
+const paladinSign = new Path2D(sigils[1]);
 function giftFX(ctx, e, t, w, h, end) {
   const i = e.champion,
     color = callings[i].color,
@@ -216,15 +217,12 @@ function giftFX(ctx, e, t, w, h, end) {
     y = h * 0.57;
   ctx.save();
   ctx.strokeStyle = color;
-  ctx.shadowColor = color;
-  ctx.shadowBlur = 10;
+  ctx.beginPath();
   ctx.globalAlpha = Math.sin(Math.PI * t);
   ctx.lineWidth = 1.8;
   const line = (x1, y1, x2, y2) => {
-    ctx.beginPath();
     ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
-    ctx.stroke();
   };
   if (i === 1) {
     ctx.translate(w * 0.23, y);
@@ -233,7 +231,7 @@ function giftFX(ctx, e, t, w, h, end) {
       ctx.save();
       ctx.scale(1 + j * t, 1 + j * t);
       ctx.translate(-20, -20);
-      ctx.stroke(new Path2D(sigils[i]));
+      luminousStroke(ctx, paladinSign);
       ctx.restore();
     }
   } else {
@@ -250,6 +248,7 @@ function giftFX(ctx, e, t, w, h, end) {
       line(a - 4, b, a + 4, b);
       line(a, b - 4, a, b + 4);
     }
+    luminousStroke(ctx);
   }
   ctx.restore();
   ctx.save();

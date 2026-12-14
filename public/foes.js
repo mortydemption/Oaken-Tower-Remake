@@ -397,13 +397,14 @@ function showIntent() {
   button.classList.toggle("safe", m.counter && m.special);
   button.classList.toggle("soon", b.next <= 9);
   const label = m.name + " · " + m.damage + " · " + sec(b.next) + " с";
+  const counter = counterText(b, m);
   button.ariaLabel =
     label +
     " · " +
-    counterText(b, m) +
+    counter +
     ". Полоски на здоровье показывают угрозу после щита.";
   button.querySelector("strong").textContent = label;
-  button.querySelector("small").textContent = counterText(b, m);
+  setLabel(button.querySelector("small"), counter);
   const hp = $("#hero .hp");
   hp.style.setProperty(
     "--loss",
@@ -680,8 +681,7 @@ function telegraph(ctx, w, h, progress) {
   ctx.globalAlpha = 0.26 + 0.55 * p;
   ctx.globalCompositeOperation = "lighter";
   ctx.strokeStyle = move.special && move.counter ? "#97fadb" : foeColors[k];
-  ctx.shadowColor = ctx.strokeStyle;
-  ctx.shadowBlur = 6;
+  ctx.beginPath();
   ctx.lineWidth = 1.55;
   ctx.rotate(p * (k % 2 ? 1 : -1));
   const n = [0, 3, 5, 3, 4, 5, 6, 6, 8, 4, 8, 9][k],
@@ -689,15 +689,13 @@ function telegraph(ctx, w, h, progress) {
     angle = (2 * Math.PI) / n;
   for (let j = 0; j < n; j++) {
     ctx.rotate(angle);
-    ctx.beginPath();
     ctx.moveTo(r * 0.36, 0);
     ctx.lineTo(r, 0);
     ctx.lineTo(r * 0.64, r * (move.special ? 0.26 : 0.1));
     if (move.special) ctx.lineTo(r * 0.36, 0);
-    ctx.stroke();
   }
-  ctx.beginPath();
+  ctx.moveTo(r * 1.1, 0);
   ctx.arc(0, 0, r * 1.1, 0, p * 2 * Math.PI);
-  ctx.stroke();
+  luminousStroke(ctx);
   ctx.restore();
 }

@@ -93,9 +93,18 @@ function frame(el, key, no, force) {
   );
   el.dataset.frame = key + no;
 }
+// Keep world coordinates separate from CSS so spell anchors never need layout reads.
+const actorShift = { hero: 0, enemy: 0 };
+function moveActor(el, dx, dy) {
+  el.style.transform =
+    "translate3d(" +
+    dx * fieldSize.width +
+    "px," +
+    dy * fieldSize.height +
+    "px,0)";
+}
 let loopId = 0,
-  lastTick = 0,
-  lastPose = 0;
+  lastTick = 0;
 function pose(force = false) {
   if (!b || $("#game").hidden) return;
   const hero = $("#hero .actor"),
@@ -129,8 +138,8 @@ function pose(force = false) {
         )
       : 0;
   const unitWidth = innerWidth <= 680 || widePhone.matches ? 0.4 : 0.28;
-  hero.style.left = 50 + (approach * 39.76) / unitWidth + "%";
-  hero.style.bottom = 14 + Math.sin(approach * Math.PI) * 4 + "%";
+  actorShift.hero = approach * 0.3976;
+  moveActor(hero, actorShift.hero, -Math.sin(approach * Math.PI) * 0.04);
   const distance = b.next - (t - b.turn),
     elapsed = b.delay - distance;
   const k = b.k;
@@ -159,29 +168,26 @@ function pose(force = false) {
       ? Math.sin(((6 - distance) / 3.4) * Math.PI)
       : 0;
   p = [1, 4].includes(k) ? Math.sqrt(p) : [2, 9].includes(k) ? p * p : p;
-  enemy.style.left = 50 + wind * 9 - (100 * travel * p) / unitWidth + "%";
-  enemy.style.bottom =
+  actorShift.enemy = wind * 0.09 * unitWidth - travel * p;
+  const rise =
     11 +
     ((num === 1 || num === 3) && row === 0 ? 2 : 0) +
     (b.k === 6 || b.k === 11 ? 3 : 0) +
     arc * lift +
     p * ([6, 7, 11].includes(k) ? 5 : 0) +
-    wind * (k === 9 ? 6 : -1) +
-    "%";
+    wind * (k === 9 ? 6 : -1);
+  moveActor(enemy, actorShift.enemy, (12 - rise) / 100);
 }
 function motionTick() {
   lastTick = performance.now();
   if (loopId || reduce.matches) return;
-  function loop(now) {
+  function loop() {
     loopId = 0;
     if (!running || paused) {
       pose();
       return;
     }
-    if (now - lastPose > 15) {
-      pose();
-      lastPose = now;
-    }
+    pose();
     loopId = requestAnimationFrame(loop);
   }
   loopId = requestAnimationFrame(loop);

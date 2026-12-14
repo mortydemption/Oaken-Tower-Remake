@@ -299,6 +299,10 @@ function info(id, l, i) {
   }
   return `<div class="info" style="--c:${colors[school(id)]}">${art(id)}<div><strong>${name} · ${roman[l]}</strong><small>${schools[school(id)]} · каждые ${sec(cd)} с</small></div></div><p>${desc(l)}</p><div class="advice">${advice(id, i)}</div>${alignmentInfo(school(id))}`;
 }
+function setLabel(el, value) {
+  const label = String(value);
+  if (el.textContent !== label) el.textContent = label;
+}
 function stats() {
   for (const enemy of [false, true]) {
     const hp = enemy ? b.enemy : b.hp,
@@ -308,9 +312,10 @@ function stats() {
     if (!el.childElementCount)
       el.innerHTML =
         '<b></b><div class="hp"><em></em><i></i><span></span></div><div class="status"></div>';
-    el.querySelector("b").textContent = enemy
-      ? foes[b.k]
-      : heroes[s.hero ?? 0].name;
+    setLabel(
+      el.querySelector("b"),
+      enemy ? foes[b.k] : heroes[s.hero ?? 0].name,
+    );
     el.querySelector("em").style.width = el.querySelector("i").style.width =
       (100 * hp) / max + "%";
     el.style.setProperty("--hp", (100 * hp) / max + "%");
@@ -318,7 +323,7 @@ function stats() {
       el.style.setProperty("--attack", Math.max(0, 1 - b.next / b.delay));
       el.classList.toggle("danger", b.next <= 7);
     }
-    el.querySelector("span").textContent = hp + " / " + max;
+    setLabel(el.querySelector(".hp span"), hp + " / " + max);
     const effects = [];
     if (!enemy) $("#hero").classList.toggle("protected", shield > 0);
     if (shield) effects.push("Щит " + shield);
@@ -331,9 +336,15 @@ function stats() {
           "Удар " + enemyIntent(s, b).damage + " · " + sec(b.next) + " с",
         );
     }
-    el.querySelector(".status").innerHTML = effects
-      .map((x) => "<span>" + x + "</span>")
-      .join("");
+    const status = el.querySelector(".status");
+    while (status.childElementCount > effects.length) status.lastChild.remove();
+    effects.forEach((x, i) =>
+      setLabel(
+        status.children[i] ||
+          status.appendChild(document.createElement("span")),
+        x,
+      ),
+    );
   }
 }
 function draw() {
@@ -818,8 +829,10 @@ function start({ confirmed = false } = {}) {
     $("#pause").textContent = paused ? "Дальше" : "Пауза";
     document.body.classList.toggle("paused", paused);
     haltScene(paused);
-    if (paused) clearInterval(timer);
-    else {
+    if (paused) {
+      clearInterval(timer);
+      updateCooldowns();
+    } else {
       schedule();
       motionTick();
     }
@@ -851,6 +864,21 @@ function log(text) {
   line.innerHTML = "<small>" + sec(b.turn) + " с</small>" + text;
   $("#log").prepend(line);
   if ($("#log").children.length > 4) $("#log").lastChild.remove();
+}
+function updateCooldowns() {
+  s.slots.forEach((x, i) => {
+    if (!x) return;
+    const el = $("#slots").children[i],
+      remaining = b.ready[i] - b.turn;
+    el.querySelector(".clock").textContent = sec(remaining) + " с";
+    el.style.setProperty(
+      "--progress",
+      Math.max(0, 100 - (100 * remaining) / items[x.id][3]) + "%",
+    );
+    el.querySelector(".charge").style.transform =
+      "scaleX(" + Math.max(0, 1 - remaining / items[x.id][3]) + ")";
+    el.classList.toggle("readySoon", remaining <= 5);
+  });
 }
 function step() {
   if (!running || paused) return;
@@ -885,21 +913,14 @@ function step() {
   if (Math.min(...b.ready) - b.turn === 6) fx("charge");
   if (b.turn % 10 === 0)
     $("#wideTimer").textContent = Math.ceil((b.deadline - b.turn) / 10) + " с";
-  $("#turn").textContent =
-    "До конца " + Math.ceil((b.deadline - b.turn) / 10) + " с";
-  s.slots.forEach((x, i) => {
-    if (!x) return;
-    const el = $("#slots").children[i],
-      remaining = b.ready[i] - b.turn;
-    el.querySelector(".clock").textContent = sec(remaining) + " с";
-    el.style.setProperty(
-      "--progress",
-      Math.max(0, 100 - (100 * remaining) / items[x.id][3]) + "%",
-    );
-    el.querySelector(".charge").style.transform =
-      "scaleX(" + Math.max(0, 1 - remaining / items[x.id][3]) + ")";
-    el.classList.toggle("readySoon", remaining <= 5);
-  });
+  setLabel(
+    $("#turn"),
+    "До конца " + Math.ceil((b.deadline - b.turn) / 10) + " с",
+  );
+  // At 4x combat still resolves every 25 ms. Refresh the HUD at 20 Hz
+  // plus casts, pause and the final tick.
+  if (s.speed !== 4 || b.turn % 2 === 0 || fired.length || !b.enemy || !b.hp)
+    updateCooldowns();
   if (gift || fired.length || ret || poison || burn) {
     updateMeters();
     for (const { i } of fired) {
@@ -1354,6 +1375,7 @@ widePhone.addEventListener("change", () => {
   hideTip();
   requestAnimationFrame(updateJump);
 });
+fieldObserver.observe($("#arena .field"));
 initRealm();
 if ("serviceWorker" in navigator && location.protocol !== "file:")
   navigator.serviceWorker.register("sw.js").catch(() => {});

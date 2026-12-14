@@ -204,6 +204,14 @@ function homeParticles() {
   if (subtle()) return;
   const c = $("#embers"),
     g = c.getContext("2d");
+  // Stamp a small cached ember instead of filtering each particle every frame.
+  const ember = document.createElement("canvas");
+  ember.width = ember.height = 24;
+  const brush = ember.getContext("2d");
+  brush.shadowBlur = 6;
+  brush.shadowColor = "#ff6700";
+  brush.fillStyle = "#ffbd5b";
+  brush.fillRect(11, 10, 2, 3);
   const particles = Array.from({ length: 110 }, () => ({
     x: Math.random(),
     y: Math.random(),
@@ -222,10 +230,7 @@ function homeParticles() {
       const x = p.x * c.width + Math.sin(t / 1300 + p.r * 7) * 34,
         y = ((1 + p.y - (((t * p.v) / 13000) % 1)) % 1) * c.height;
       g.globalAlpha = Math.max(0, Math.sin(t / 680 + p.x * 28)) * 0.85;
-      g.shadowBlur = 6;
-      g.shadowColor = "#ff6700";
-      g.fillStyle = "#ffbd5b";
-      g.fillRect(x, y, p.r, p.r * 1.55);
+      g.drawImage(ember, x - 6 * p.r, y - 6 * p.r, 12 * p.r, 12 * p.r);
     }
     requestAnimationFrame(paint);
   }
@@ -288,7 +293,7 @@ const effects = [];
 let animating = false;
 function castFX(id, lane = 0, style = {}) {
   if (!style.phase && (id < 48 || id === 57)) spellSound(id);
-  if (subtle()) return;
+  if (subtle() || document.hidden) return;
   const reverse = id === -1;
   effects.push({
     ...style,
@@ -313,6 +318,33 @@ function castFX(id, lane = 0, style = {}) {
     requestAnimationFrame(renderFX);
   }
 }
+// React to sustained frame pressure only while the magic layer is busy.
+// Do not change UI resolution, sprite frames, effect count or battle timing.
+const magicBudget = { previous: 0, slow: 0, good: 0, compact: false };
+function effectDensity(now) {
+  const budget = magicBudget,
+    dt = now - budget.previous;
+  budget.previous = now;
+  if (dt > 0 && dt < 160 && !document.hidden) {
+    if (!budget.compact) {
+      budget.slow =
+        effects.length >= 3 && dt > 29
+          ? budget.slow + 1
+          : Math.max(0, budget.slow - 1);
+      if (budget.slow >= 8) {
+        budget.compact = true;
+        budget.good = 0;
+      }
+    } else {
+      budget.good = dt < 21 ? budget.good + 1 : Math.max(0, budget.good - 5);
+      if (budget.good >= 150) {
+        budget.compact = false;
+        budget.slow = 0;
+      }
+    }
+  }
+  return Math.min(devicePixelRatio, budget.compact ? 1.25 : 2);
+}
 function renderFX() {
   if (stillAt) {
     animating = false;
@@ -321,20 +353,17 @@ function renderFX() {
   const time = sceneNow();
   const canvas = $("#magic"),
     ctx = canvas.getContext("2d");
-  const w = canvas.clientWidth,
-    h = canvas.clientHeight,
-    d = Math.min(devicePixelRatio, 2);
-  if (
-    canvas.width !== Math.round(w * d) ||
-    canvas.height !== Math.round(h * d)
-  ) {
-    canvas.width = w * d;
-    canvas.height = h * d;
+  const { width: w, height: h } = fieldSize,
+    d = effectDensity(time);
+  if (!fitLayer(canvas, d)) {
+    effects.length = 0;
+    animating = false;
+    return;
   }
   ctx.setTransform(d, 0, 0, d, 0, 0);
   ctx.clearRect(0, 0, w, h);
   ctx.globalCompositeOperation = "lighter";
-  const unitScale = innerWidth <= 680 || widePhone.matches ? 0.004 : 0.0028;
+  const target = $("#monster .actor");
   const pi = Math.PI * 2;
   for (let idx = effects.length - 1; idx >= 0; idx--) {
     const e = effects[idx],
@@ -344,8 +373,7 @@ function renderFX() {
       continue;
     }
     const rev = e.id === -1;
-    const target = rev ? $("#hero .actor") : $("#monster .actor");
-    const shift = (parseFloat(target.style.left || "50") - 50) * unitScale;
+    const shift = rev ? actorShift.hero : actorShift.enemy;
     const end = (rev ? 0.22 : 0.78) + shift,
       start = rev ? 0.72 : Math.min(0.48, 0.22 + (0.23 * h) / w);
     if (e.id === -4) {
@@ -353,8 +381,7 @@ function renderFX() {
       continue;
     }
     if (e.id >= 0) {
-      const heroShift =
-        (parseFloat($("#hero .actor").style.left || "50") - 50) * unitScale;
+      const heroShift = actorShift.hero;
       e.launch ??= Math.min(start + heroShift, end - 0.08);
       if (selfCasts.has(e.id) || e.id >= 48) e.launch = 0.22 + heroShift;
       drawCast(ctx, e, t, w, h, e.launch, end);
@@ -406,26 +433,28 @@ function renderFX() {
       ctx.strokeStyle = e.color;
       ctx.globalAlpha = Math.sin(t * Math.PI);
       ctx.lineWidth = 2;
-      ctx.shadowBlur = 10;
-      ctx.shadowColor = e.color;
+      ctx.beginPath();
       const r = h * (0.18 + t * 0.085);
       for (let m = 0; m < 3; m++) {
         ctx.rotate((m % 2 ? -1 : 1) * t * 3);
-        ctx.beginPath();
+        ctx.moveTo(r * (1 - m * 0.08), 0);
         ctx.ellipse(0, 0, r * (1 - m * 0.08), r, 0, 0, pi);
-        ctx.stroke();
         for (let j = 0; j < 12; j++) {
           ctx.rotate(pi / 12);
-          ctx.fillStyle = e.color;
-          ctx.fillRect(r - 6, -1, 5, 2);
+          ctx.moveTo(r - 6, 0);
+          ctx.lineTo(r - 1, 0);
         }
       }
+      luminousStroke(ctx);
       ctx.restore();
       continue;
     }
   }
   if (effects.length) requestAnimationFrame(renderFX);
-  else animating = false;
+  else {
+    animating = false;
+    magicBudget.previous = 0;
+  }
 }
 function salvage(x) {
   return Math.floor(items[x.id][2] * x.l * 0.6);
@@ -511,21 +540,26 @@ function combatTotals() {
 }
 function updateMeters() {
   const total = b.totals.reduce((n, t) => n + t.damage, b.dot);
-  $("#outputTotal").textContent = total;
-  $("#guardTotal").textContent = b.totals.reduce((n, t) => n + t.guard, 0);
-  $("#effectTotal").textContent = b.dot;
+  setLabel($("#outputTotal"), total);
+  setLabel(
+    $("#guardTotal"),
+    b.totals.reduce((n, t) => n + t.guard, 0),
+  );
+  setLabel($("#effectTotal"), b.dot);
 
   const high = Math.max(1, ...b.totals.map((t) => t.damage + t.guard + t.heal));
   b.totals.forEach((t, i) => {
     if (!s.slots[i]) return;
-    $("#count" + i).textContent =
+    setLabel(
+      $("#count" + i),
       [
         t.damage && t.damage + " урона",
         t.guard && t.guard + " щита",
         t.heal && t.heal + " леч.",
       ]
         .filter(Boolean)
-        .join(" · ") || t.casts + " сраб.";
+        .join(" · ") || t.casts + " сраб.",
+    );
     const meter = $("#meter" + i),
       sum = Math.max(1, t.damage + t.guard + t.heal);
     const orange = (100 * t.damage) / sum,

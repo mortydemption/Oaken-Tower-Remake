@@ -29,6 +29,8 @@ function haltScene(stopped) {
 }
 function clearStage() {
   effects.length = 0;
+  magicBudget.previous = magicBudget.slow = magicBudget.good = 0;
+  magicBudget.compact = false;
   $("#reactionStrip").hidden = true;
   $("#reactionStrip")
     .getAnimations()
@@ -38,12 +40,50 @@ function clearStage() {
   c.getContext("2d").clearRect(0, 0, c.width, c.height);
   haltScene(false);
 }
+// Read dimensions only when layout changes. Both layers occupy the same field.
+const fieldSize = { width: 0, height: 0 };
+const fieldObserver = new ResizeObserver(([entry]) => {
+  fieldSize.width = entry.contentRect.width;
+  fieldSize.height = entry.contentRect.height;
+  if (fieldSize.width && (!running || paused)) pose();
+});
+
+function fitLayer(canvas, d) {
+  const w = fieldSize.width,
+    h = fieldSize.height;
+  if (!w || !h) return false;
+  const width = Math.round(w * d),
+    height = Math.round(h * d);
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  return true;
+}
+
+// Draw the halo in two broad, translucent passes over one compound path.
+// Blurring every line separately is especially expensive on Chrome at 2x DPR.
+function luminousStroke(ctx, path) {
+  const width = ctx.lineWidth,
+    alpha = ctx.globalAlpha;
+  for (const [extra, opacity] of [
+    [8, 0.08],
+    [3, 0.22],
+    [0, 1],
+  ]) {
+    ctx.lineWidth = width + extra;
+    ctx.globalAlpha = alpha * opacity;
+    if (path) ctx.stroke(path);
+    else ctx.stroke();
+  }
+}
 const bits = Array.from({ length: 80 }, (_, i) => ({
   x: Math.random(),
   y: Math.random(),
   a: Math.random() * 6.28,
   d: 0.23 + (0.77 * (i % 11)) / 10,
 }));
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && !document.getElementById("game").hidden) weather();
+});
 function weather() {
   if (weatherFrame) return;
   const canvas = $("#weather"),
@@ -58,17 +98,9 @@ function weather() {
     const time = sceneNow();
     if (time - sceneTime < 40) return;
     sceneTime = time;
-    const w = canvas.clientWidth,
-      h = canvas.clientHeight,
+    const { width: w, height: h } = fieldSize,
       d = Math.min(devicePixelRatio, 1.5);
-    if (!w || !h) return;
-    if (
-      canvas.width !== Math.round(w * d) ||
-      canvas.height !== Math.round(h * d)
-    ) {
-      canvas.width = Math.round(w * d);
-      canvas.height = Math.round(h * d);
-    }
+    if (!fitLayer(canvas, d)) return;
     const t = time / 1000,
       chapter = chapterNo(s.round),
       ice = chapter === 1,
@@ -175,17 +207,14 @@ function circle(c, x, y, r, time, p, color, element = -1) {
   c.rotate(time * 1.55);
   c.strokeStyle = color;
   c.lineWidth = 1.8;
-  c.shadowColor = color;
-  c.shadowBlur = 7;
+  c.beginPath();
   for (const scale of [0.8, 1]) {
-    c.beginPath();
+    c.moveTo(r * scale, 0);
     c.arc(0, 0, r * scale, 0, Math.PI * 2);
-    c.stroke();
   }
   const teeth = [9, 6, 5, 8][element] || 6;
   for (let i = 0; i < teeth; i++) {
     c.rotate((Math.PI * 2) / teeth);
-    c.beginPath();
     if (element === 0) {
       c.moveTo(0.36 * r, 0);
       c.quadraticCurveTo(0.62 * r, 0.23 * r, 0.77 * r, 0);
@@ -197,18 +226,21 @@ function circle(c, x, y, r, time, p, color, element = -1) {
       c.lineTo(0.58 * r, 0);
       c.lineTo(0.38 * r, 0.19 * r);
     } else if (element === 2) {
+      c.moveTo((0.43 + 0.35 * Math.cos(0.25)) * r, 0.35 * r * Math.sin(0.25));
       c.ellipse(0.43 * r, 0, 0.35 * r, 0.16 * r, 0.25, 0, Math.PI * 2);
     } else {
       c.moveTo(0.78 * r, 0);
       c.lineTo(-0.39 * r, 0.675 * r);
     }
-    c.stroke();
   }
+  luminousStroke(c);
+  c.beginPath();
   for (let i = 0; i < 32; i++) {
     c.rotate(Math.PI / 16);
-    c.fillStyle = color;
-    c.fillRect(r * 0.86, 0, r * (i % 4 ? 0.06 : 0.12), 2);
+    c.rect(r * 0.86, 0, r * (i % 4 ? 0.06 : 0.12), 2);
   }
+  c.fillStyle = color;
+  c.fill();
   c.restore();
 }
 function revealItem(el, strong = false) {

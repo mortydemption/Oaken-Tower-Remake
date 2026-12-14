@@ -1,4 +1,4 @@
-const version = "runosvet-v13";
+const version = "runosvet-v14";
 const files = [
   "./",
   "index.html",
