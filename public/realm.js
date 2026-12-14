@@ -324,7 +324,7 @@ function undoTrade() {
 const effects = [];
 let animating = false;
 function castFX(id, lane = 0, style = {}) {
-  if (!style.phase && (id < 48 || id === 57)) spellSound(id);
+  if (id < 48 || id === 57) spellSound(id, style, lane);
   if (subtle() || document.hidden) return;
   const reverse = id === -1;
   effects.push({

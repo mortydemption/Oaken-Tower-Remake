@@ -72,11 +72,12 @@ const { chromium, webkit } = require("playwright"),
       () => navigator.serviceWorker.controller?.state === "activated",
     );
     const cache = await page.evaluate(() => caches.keys());
-    assert.ok(cache.some((x) => x.startsWith("runosvet-v19-")));
+    assert.ok(cache.some((x) => x.startsWith("runosvet-v20-")));
     if (!process.env.GAME_URL) phase = 4;
     if (!process.env.WEBKIT) await page.context().setOffline(true);
     await page.reload();
     await page.click("#town");
+    await page.waitForFunction(() => battleBank?.duration > 23.9);
     await page.click("#worldKey");
     assert.equal(await page.evaluate(() => cityRead().name), "Дозор");
     assert.equal(await page.locator("#landBoard .landPoint").count(), 9);

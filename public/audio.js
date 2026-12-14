@@ -1,10 +1,13 @@
-// All spatial effects are made from filtered noise, impacts and inharmonic
-// resonances. The music bus plays the sampled acoustic arrangement in tools/.
+// Separate music, environmental, interface and combat buses.
 const mix = { music: 42, air: 32, fx: 38 };
 for (const key of Object.keys(mix)) {
   const value = storage("rv-" + key, null);
   if (Number.isFinite(value)) mix[key] = Math.min(100, Math.max(0, value));
 }
+const battleLevel = storage("rv-battle", null);
+mix.battle = Number.isFinite(battleLevel)
+  ? Math.max(0, Math.min(100, battleLevel))
+  : mix.fx;
 let natureOnly = storage("rv-nature", false);
 let buses, master, noise, room, track;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -27,6 +30,7 @@ function levels() {
 function awaken() {
   if (!window.AudioContext || !sound) return;
   if (ctx) {
+    loadBattle();
     if (ctx.state !== "running") ctx.resume().catch(() => {});
     return;
   }
@@ -37,7 +41,12 @@ function awaken() {
   limiter.ratio.value = 7;
   limiter.connect(ctx.destination);
   master = gain(limiter, 0);
-  buses = { music: gain(master), fx: gain(master), air: gain(master) };
+  buses = {
+    music: gain(master),
+    fx: gain(master),
+    air: gain(master),
+    battle: gain(master),
+  };
   const soften = ctx.createBiquadFilter();
   soften.type = "lowpass";
   soften.frequency.value = 2600;
@@ -58,6 +67,7 @@ function awaken() {
   room = ctx.createConvolver();
   room.buffer = ir;
   room.connect(gain(buses.fx, 0.26));
+  setupBattle();
   // Independent air currents drift through the stereo field.
   for (const [pan, hz, depth, speed, vol] of [
     [-0.68, 380, 165, 0.064, 0.135],
@@ -130,7 +140,7 @@ document.addEventListener(
     awaken();
     if (
       e.target.closest(
-        "button:not(.purchase,#fight,#reroll,#enter,#sound,.togglesound)",
+        "button:not(.purchase,#fight,#reroll,#enter,#sound,.togglesound,#listen button)",
       )
     )
       newSFX("click");
@@ -174,7 +184,7 @@ function transient(
   src.start(time, ...(solid ? [] : [rand(0, 2)]));
   src.stop(time + len);
 }
-let recent = -1;
+
 function newSFX(kind = "shuffle") {
   if (!sound || !ctx || !mix.fx) return;
   const tap = (f, pan = 0, delay = 0, v = 0.1) =>
@@ -197,11 +207,6 @@ function newSFX(kind = "shuffle") {
       }
       tap(180, 0.35, 0.14);
       break;
-    case "charge":
-      if (ctx.currentTime - recent < 0.65) return;
-      recent = ctx.currentTime;
-      transient(290, 1590, 0.83 / s.speed, 0.14, -0.4, 0.001, 0.48 / s.speed);
-      break;
     case "win":
       transient(320, 3100, 1.75, 0.21, 0, 0.15, 0.52);
       transient(3100, 650, 2, 0.095, 0.3, 0.52, 0.1, 4);
@@ -214,61 +219,238 @@ function newSFX(kind = "shuffle") {
       transient(800, 90, 1.2, 0.24, 0, 0, 0.09);
   }
 }
-const stamps = new Map();
-function spellSound(id) {
-  if (!ctx || !sound || !mix.fx) return;
-  const key = id < 0 ? id : 0,
-    now = ctx.currentTime;
-  if (now - (stamps.get(key) ?? -1) < 0.16) return;
-  stamps.set(key, now);
+// One mono sprite, one second per cue. Offsets are seconds, independent of iOS sample rate.
+const cueNames = [
+  "sweep",
+  "heavy",
+  "string",
+  "flare",
+  "pull",
+  "shadow",
+  "steel",
+  "crush",
+  "wood",
+  "stone",
+  "edge",
+  "block",
+  "bite",
+  "fire",
+  "ice",
+  "sap",
+  "rift",
+  "snarl",
+  "roar",
+  "wing",
+  "bloom",
+  "gust",
+  "roots",
+  "veil",
+];
+const combatVoices = new Set(),
+  lastCue = new Map();
+let battleBank, loadingBank, battleDry, battleSend;
+function loadBattle() {
+  if (battleBank || loadingBank) return;
+  loadingBank = fetch("combat.mp3")
+    .then((r) => {
+      if (!r.ok) throw Error("combat.mp3");
+      return r.arrayBuffer();
+    })
+    .then((bytes) => ctx.decodeAudioData(bytes))
+    .then((buf) => {
+      if (buf.duration >= cueNames.length - 0.05) battleBank = buf;
+    })
+    .catch(() => {})
+    .finally(() => (loadingBank = null));
+}
+function setupBattle() {
+  const compressor = ctx.createDynamicsCompressor();
+  compressor.threshold.value = -16;
+  compressor.knee.value = 13;
+  compressor.ratio.value = 3;
+  compressor.attack.value = 0.007;
+  compressor.release.value = 0.18;
+  const tone = ctx.createBiquadFilter();
+  tone.type = "lowpass";
+  tone.frequency.value = 6100;
+  tone.Q.value = 0.48;
+  tone.connect(compressor).connect(buses.battle);
+  battleDry = gain(tone, 0.84);
+  const hall = ctx.createConvolver();
+  hall.buffer = room.buffer;
+  hall.connect(gain(tone, 0.17));
+  battleSend = hall;
+  loadBattle();
+}
+function quietBattle() {
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  for (const voice of combatVoices) {
+    voice.env.gain.cancelScheduledValues(now);
+    voice.env.gain.setTargetAtTime(0, now, 0.009);
+    voice.src.stop(now + 0.04);
+  }
+  lastCue.clear();
+}
+function cue(name, pan, delay, volume, rate = 1, priority = false) {
+  const now = ctx.currentTime,
+    at = now + delay;
+  const index = cueNames.indexOf(name);
+  if (index < 0 || !battleBank) return;
+  const key = name + (pan < 0 ? "L" : "R");
+  if (Math.abs(at - (lastCue.get(key) ?? -1)) < 0.085) return;
+  // Reserve headroom for enemy telegraphs when several cooldowns coincide.
+  if (combatVoices.size >= (priority ? 16 : 12)) return;
+  lastCue.set(key, at);
+  const src = ctx.createBufferSource(),
+    space = ctx.createStereoPanner(),
+    env = ctx.createGain();
+  src.buffer = battleBank;
+  const speed = rate * rand(0.945, 1.055);
+  src.playbackRate.value = speed;
+  space.pan.value = pan;
+  const level =
+    (volume * rand(0.92, 1)) / Math.sqrt(1 + 0.16 * combatVoices.size);
+  const length = Math.min(0.96 / speed, 0.94 / Math.sqrt(s.speed || 1));
+  env.gain.setValueAtTime(0, at);
+  env.gain.linearRampToValueAtTime(level, at + 0.003);
+  env.gain.setValueAtTime(level, at + length * 0.72);
+  env.gain.linearRampToValueAtTime(0, at + length);
+  src.connect(env).connect(space);
+  space.connect(battleDry);
+  space.connect(battleSend);
+  const voice = { src, env };
+  combatVoices.add(voice);
+  src.onended = () => {
+    combatVoices.delete(voice);
+    src.disconnect();
+    env.disconnect();
+    space.disconnect();
+  };
+  src.start(at, index, 0.97);
+  src.stop(at + length);
+}
+const weaponCues = [
+  ["sweep", "steel", 1],
+  ["heavy", "crush", 0.92],
+  ["sweep", "edge", 1.28],
+  ["string", "wood", 1],
+  ["sweep", "wood", 0.94],
+  ["heavy", "stone", 0.83],
+  ["sweep", "edge", 1.13],
+  ["string", "bite", 0.81],
+  ["heavy", "crush", 0.75],
+  ["sweep", "steel", 1.19],
+  ["sweep", "steel", 1.09],
+  ["sweep", "stone", 1.42],
+  ["heavy", "steel", 0.89],
+  ["heavy", "crush", 1.07],
+  ["pull", "wood", 0.83],
+  ["heavy", "steel", 0.76],
+];
+const foeCues = [
+  null,
+  ["snarl", "bite", 1.14],
+  ["pull", "roots", 0.85],
+  ["shadow", "rift", 1.18],
+  ["snarl", "ice", 1.3],
+  ["veil", "rift", 0.74],
+  ["wing", "edge", 1.04],
+  ["roar", "gust", 0.83],
+  ["flare", "stone", 0.8],
+  ["heavy", "stone", 0.73],
+  ["gust", "ice", 0.84],
+  ["wing", "fire", 1.15],
+];
+const elemental = ["fire", "ice", "sap", "rift"];
+function spellSound(id, style = {}, lane = 0) {
+  if (
+    !sound ||
+    !ctx ||
+    !mix.battle ||
+    document.hidden ||
+    ctx.state !== "running"
+  )
+    return;
   const enemy = id === -1,
-    dir = enemy ? -1 : 1,
-    scale = 1 / Math.sqrt(s.speed);
-  const slash = enemy
-    ? [1, 2, 4, 6, 9].includes(b.k)
-    : weapon(id) && !ranged(id);
-  const flight = scale * 0.74 * (enemy ? foeImpact[b.k] : impactTime(id));
-  if (id < -1) {
-    transient(id === -2 ? 2340 : 940, 570, 0.85, 0.17, -0.43, 0, 0.052, 4);
-    transient(440, 1650, 0.69, 0.14, -0.43, 0.05, 0.145, 2);
+    k = style.foe || b?.k;
+  const flight =
+    (0.74 * (enemy ? foeImpact[k] : impactTime(id))) / Math.sqrt(s.speed || 1);
+  if (!battleBank) {
+    // A soft, unpitched hit until decoding finishes or if the network drops.
+    if (loadingBank || ctx.currentTime - (lastCue.get("fallback") ?? -1) < 0.2)
+      return;
+    lastCue.set("fallback", ctx.currentTime);
+    const src = ctx.createBufferSource(),
+      f = ctx.createBiquadFilter(),
+      env = gain(buses.battle, 0);
+    src.buffer = noise;
+    f.frequency.value = enemy ? 510 : 920;
+    src.connect(f).connect(env);
+    const t = ctx.currentTime + flight;
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(0.27, t + 0.009);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    src.start(t, 0, 0.23);
     return;
   }
-  if (selfCasts.has(id)) return;
-  const type = enemy
-    ? [-1, -1, 2, 3, 1, 3, 0, 1, 0, -1, 1, 0][b.k]
-    : school(id);
-  transient(
-    slash ? 3000 : type === 1 ? 3900 : 960,
-    slash ? 380 : 1800,
-    flight + 0.21,
-    0.21,
-    -dir * 0.34,
-    0,
-    flight * 0.67,
-    1.3,
-  );
-  const thump = enemy
-    ? [0, 156, 101, 190, 180, 108, 165, 124, 98, 78, 195, 155][b.k]
-    : 170;
-  transient(thump, 44, 0.48, 0.14, dir * 0.39, flight, 0.008, 1, true);
-  transient(enemy ? 540 : 830, 125, 0.49, 0.38, dir * 0.4, flight);
-  if (slash || type === 1) {
-    for (const f of [890, 1620])
-      transient(f, f * 0.95, 0.46, 0.012, dir * 0.45, flight, 0.001, 1, true);
-  } else if (type === 0 || type === 3) {
-    for (let i = 0; i < 6; i++)
-      transient(
-        rand(900, 4300),
-        460,
-        0.12,
-        0.14,
-        rand(0.2, 0.65),
-        flight + rand(0.01, 0.25),
-        0.001,
-        2,
+  if (id === -2 || id === -3)
+    return cue(id === -2 ? "block" : "bloom", -0.3, 0, 0.29);
+  if (id === -4 || id === -5) {
+    const name =
+      id === -5 ? "veil" : ["rift", "block", "string"][style.champion];
+    cue(name, -0.25, 0, 0.48, 0.84, true);
+    return;
+  }
+  if (enemy) {
+    const [launch, hit, rate] = foeCues[k];
+    if (style.phase) {
+      cue("roar", 0.28, 0, 0.56, 0.78, true);
+      return;
+    }
+    const special = style.special !== false;
+    cue(special ? launch : "sweep", 0.32, 0, special ? 0.53 : 0.34, rate, true);
+    cue(
+      special ? hit : "bite",
+      -0.32,
+      flight,
+      style.counter ? 0.37 : 0.68,
+      rate,
+      true,
+    );
+    if (style.counter) cue("block", -0.28, flight, 0.33, 1.1, true);
+    return;
+  }
+  if (selfCasts.has(id)) return; // shield and heal are emitted once per tick
+  const element = style.element ?? school(id),
+    level = lane ? 0.34 : 0.59;
+  if (id === 57) return cue("edge", 0.24, flight, 0.32, 0.89);
+  if (weapon(id)) {
+    const [launch, hit, rate] = weaponCues[id - 32];
+    if (!lane) cue(launch, -0.32, 0, 0.36, rate);
+    cue(hit, 0.31, flight, level, rate);
+    if (id === 41) cue("edge", 0.25, flight + 0.105, 0.31, 1.21);
+    if (element >= 0 && !lane)
+      cue(
+        elemental[element],
+        0.24,
+        flight + 0.018,
+        style.resonant ? 0.39 : 0.27,
+        0.91,
       );
-  } else if (type === 2) {
-    transient(490, 1370, 0.37, 0.19, 0.43, flight, 0.06, 5);
+  } else if (element >= 0) {
+    const rate = [1.13, 0.96, 0.86, 1.04][id % 4];
+    if (!lane)
+      cue(["flare", "gust", "pull", "veil"][element], -0.31, 0, 0.29, rate);
+    cue(
+      elemental[element],
+      0.29,
+      flight,
+      level * (style.resonant ? 1.15 : 1),
+      rate,
+    );
+    if (style.storm || style.echo)
+      cue("rift", 0.15, flight + 0.144, 0.24, 1.21);
   }
 }
 function mixer() {
@@ -276,7 +458,12 @@ function mixer() {
   modal(
     "Звук и музыка",
     '<div class="mix">' +
-      Object.entries({ music: "Музыка", air: "Ветер в долине", fx: "Эффекты" })
+      Object.entries({
+        music: "Музыка",
+        air: "Ветер в долине",
+        battle: "Атаки и заклинания",
+        fx: "Интерфейс",
+      })
         .map(
           ([key, name]) =>
             "<label>" +
@@ -290,7 +477,7 @@ function mixer() {
             '"></label>',
         )
         .join("") +
-      '</div><p>Зелёная долина · Greensleeves<br>Арфа и виолончели · напев из издания 1859 года</p><button id="nature"></button><button id="muteAll"></button>',
+      '</div><div id="listen"><button>Клинок</button><button>Огонь</button><button>Лёд</button><button>Дракон</button></div><p>Зелёная долина · Greensleeves<br>Арфа и виолончели · напев из издания 1859 года</p><button id="nature"></button><button id="muteAll"></button>',
   );
   function refresh() {
     $("#nature").textContent = natureOnly
@@ -307,6 +494,17 @@ function mixer() {
     awaken();
     levels();
   }
+  dialog.querySelectorAll("#listen button").forEach((button, index) => {
+    button.onclick = async () => {
+      if (!sound || !mix.battle)
+        return toast("Включите звук и прибавьте громкость атак");
+      if (loadingBank) await loadingBank;
+      if (!button.isConnected || !dialog.open) return;
+      if (!battleBank) return toast("Звуки боя ещё не загружены");
+      quietBattle();
+      spellSound([32, 0, 4, -1][index], index === 3 ? { foe: 7 } : {});
+    };
+  });
   $("#nature").onclick = () => {
     natureOnly = !natureOnly;
     try {
@@ -335,7 +533,16 @@ function mixer() {
       sound = true;
       refresh();
     };
+    if (el.dataset.bus === "battle")
+      el.onchange = () => spellSound(32, { element: 1 });
     if (el.dataset.bus === "fx") el.onchange = () => newSFX(850);
   }
   refresh();
 }
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    quietBattle();
+    if (navigator.maxTouchPoints && running && !paused) $("#pause")?.click();
+  } else if (sound && ctx?.state === "interrupted") awaken();
+});

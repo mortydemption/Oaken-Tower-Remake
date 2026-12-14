@@ -1,6 +1,6 @@
 const shellHash =
-  "dc82fda6db3e22bed00a2c0de86c0d2a548614d0256be9a3a2b6a83ae5913bd8";
-const version = "runosvet-v19-" + shellHash.slice(0, 12);
+  "f64ccd8d7f6e2942e5ceb225cc480aaa25a37a6afa0848c32ad6cff00d4cf793";
+const version = "runosvet-v20-" + shellHash.slice(0, 12);
 const files = [
   "./",
   "index.html",
@@ -33,6 +33,7 @@ const files = [
   "frost.webp",
   "audio.js",
   "grove.mp3",
+  "combat.mp3",
   "guild.js",
   "mastery.js",
   "lineage.js",

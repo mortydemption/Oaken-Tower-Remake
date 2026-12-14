@@ -131,6 +131,7 @@ function hideTip() {
   anchor = null;
 }
 hideTip();
+window.addEventListener("resize", hideTip);
 function hint(el, content, link) {
   function show() {
     if (dialog.open || (running && el.id === "monster")) return;
@@ -829,6 +830,7 @@ function start({ confirmed = false } = {}) {
     document.body.classList.toggle("paused", paused);
     haltScene(paused);
     if (paused) {
+      quietBattle();
       clearInterval(timer);
       updateCooldowns();
     } else {
@@ -924,7 +926,6 @@ function step() {
     b.onTrigger(-66, -1, "горение +" + 2 * b.build.relic[2]);
   motionTick();
   stats();
-  if (Math.min(...b.ready) - b.turn === 6) fx("charge");
   if (b.turn % 10 === 0 || ret)
     $("#wideTimer").textContent = Math.ceil((b.deadline - b.turn) / 10) + " с";
   setLabel(

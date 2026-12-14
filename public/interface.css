@@ -1347,3 +1347,82 @@ dialog .menuGrid button {
     flex-shrink: 0;
   }
 }
+/* Edge-to-edge iOS windows, including the installed web app. */
+@media (max-width: 1024px) {
+  dialog[open]:modal {
+    --safe-h: calc(
+      100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+    );
+    inset: env(safe-area-inset-top) env(safe-area-inset-right)
+      env(safe-area-inset-bottom) env(safe-area-inset-left);
+    margin: auto;
+    max-width: calc(
+      100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 6px
+    ) !important;
+    max-height: min(94dvh, calc(var(--safe-h) - 6px));
+  }
+  dialog[open]:has(#townView) {
+    max-height: min(97dvh, calc(var(--safe-h) - 6px));
+  }
+}
+@media (max-width: 710px) and (orientation: portrait),
+  (max-width: 1024px) and (max-height: 540px) {
+  dialog[open] #townView {
+    height: min(96dvh, calc(var(--safe-h) - 8px));
+    display: flex;
+    flex-direction: column;
+  }
+  dialog[open] #townView #townBody {
+    flex: 1;
+    min-height: 0;
+  }
+}
+@media (max-width: 710px) and (orientation: portrait) {
+  #home .togglesound {
+    top: max(22px, env(safe-area-inset-top));
+  }
+  #game header {
+    padding-top: env(safe-area-inset-top);
+  }
+}
+#listen {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+dialog #listen button {
+  margin: 0;
+  min-height: 40px;
+  padding: 5px 2px;
+  font: 14px r;
+  color: #ffe1a3;
+}
+@media (max-width: 375px) {
+  #listen {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  dialog[open]:has(#listen) {
+    width: min(700px, 94vw);
+    padding: 8px 16px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px 16px;
+    align-content: start;
+  }
+  dialog:has(#listen) > .line {
+    grid-column: 1/-1;
+    margin: 0;
+  }
+  dialog:has(#listen) .mix {
+    grid-row: 2/6;
+  }
+  dialog:has(#listen) .mix label {
+    margin: 3px 0;
+  }
+  dialog:has(#listen) :is(p, #nature, #muteAll) {
+    font-size: 14px;
+    margin: 0;
+  }
+}
