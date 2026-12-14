@@ -162,6 +162,7 @@ function seaSettle(a, r) {
   seaHooks.finish?.(a, r);
 }
 function seaSave(a) {
+  if (a.practice) return true;
   const old = seaStore();
   if (old && old.seed === a.seed && old.rev !== a.rev) {
     toast("Карта уже обновлена. Откройте порт снова.");
@@ -304,7 +305,11 @@ function seaCamp(a, sel = -1, r = null) {
       (seaHooks.panel?.(a, sel) || "") +
       (ended
         ? "<h3>" +
-          (a.mode === "won" ? "Порт свободен" : "Путь прерван") +
+          (a.mode === "won"
+            ? a.cathedral
+              ? "Собор затих"
+              : "Порт свободен"
+            : "Путь прерван") +
           "</h3><p>Побед · " +
           a.wins +
           " / 4</p>" +
@@ -321,11 +326,13 @@ function seaCamp(a, sel = -1, r = null) {
             ) +
             "</div>"
           : "<p>" +
-            (a.step === 3
-              ? a.route === 1
-                ? "Щит 38. Пробейте одной волной, иначе через 3,4 с звон задержит отмеченную вещь. Каждая третья волна ускоряет звон."
-                : "Смотрительница срезала канат. Звона не будет."
-              : "Купите вещь II или улучшите за монету. Два касания меняют места.") +
+            (a.cathedral
+              ? "Следите за отражением ячеек"
+              : a.step === 3
+                ? a.route === 1
+                  ? "Щит 38. Пробейте одной волной, иначе через 3,4 с звон задержит отмеченную вещь. Каждая третья волна ускоряет звон."
+                  : "Смотрительница срезала канат. Звона не будет."
+                : "Купите вещь II или улучшите за монету. Два касания меняют места.") +
             "</p>" +
             (a.cargo ? "<b>Груз · выберите вещь для улучшения</b>" : "") +
             trialGrid(a.slots, sel) +
@@ -440,6 +447,9 @@ function seaFight(a) {
       seaScape(a) +
       '<div class="duo"><div class="outcome" id="crew"></div><div class="outcome" id="ship"></div></div><div class="seaNote" role="status"></div>' +
       trialGrid(g.slots) +
+      (a.cathedral
+        ? '<div id="pauseTide" hidden>' + tideReport(a) + "</div>"
+        : "") +
       '<div class="labActions">' +
       btn("holdSea", "Пауза") +
       btn("fastSea", "×2") +
@@ -467,6 +477,12 @@ function seaFight(a) {
   }
   $("#holdSea").onclick = (e) => {
     hold = !hold;
+    if (a.cathedral) {
+      $("#pauseTide").hidden = !hold;
+      scene
+        .getAnimations({ subtree: true })
+        .forEach((anim) => (hold ? anim.pause() : anim.play()));
+    }
     e.currentTarget.textContent = hold ? "Дальше" : "Пауза";
   };
   $("#fastSea").onclick = (e) => {

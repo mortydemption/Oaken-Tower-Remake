@@ -369,13 +369,15 @@ function fresh() {
   };
 }
 const adjacent = (s, i) =>
-  i < 0
-    ? []
-    : [i - 1, i + 1, i ^ 4].filter(
-        (j) =>
-          s.slots[j] &&
-          (j === (i ^ 4) || Math.floor(i / 4) === Math.floor(j / 4)),
-      );
+  s.flood && i >= 0
+    ? floodEdges(s, i)
+    : i < 0
+      ? []
+      : [i - 1, i + 1, i ^ 4].filter(
+          (j) =>
+            s.slots[j] &&
+            (j === (i ^ 4) || Math.floor(i / 4) === Math.floor(j / 4)),
+        );
 const icy = (s, i) => adjacent(s, i).some((j) => school(s.slots[j].id) === 1);
 function random(s) {
   if (!s.daily) return Math.random();
@@ -529,6 +531,7 @@ function setup(s) {
 }
 function tick(s, b) {
   const t = ++b.turn;
+  if (s.sea?.cathedral) riseWater(s, b);
   const fired = [],
     slots = s.slots,
     totals = b.totals;
@@ -846,6 +849,7 @@ function tick(s, b) {
   if (s.sea && b.enemy) {
     const notes = [];
     seaPulse(s, b, hit, notes);
+    if (s.sea.cathedral) lastBell(s, b, fired, notes);
     if (notes.length) phase = [phase, ...notes].filter(Boolean).join(" · ");
   }
   b.next += slow - 1;

@@ -718,6 +718,47 @@ cases[33] = async (p, tap) => {
   assert(await p.isVisible("#valley .waterfront"));
 };
 
+cases[34] = async (p, tap) => {
+  await tap("#history");
+  await tap("#seaLink");
+  await p.locator("details:has([data-abbey]) summary").tap();
+  await tap('[data-abbey="3"]');
+  assert(
+    await p.evaluate(() => {
+      for (const h of [0, 1, 2, 3]) {
+        const a = seaNew(h, 43);
+        a.step = 3;
+        a.cathedral = true;
+        a.slots = [46, 0, 1, 4, 5, 6, 9, null].map((id) =>
+          id === null ? null : { id, l: 2 },
+        );
+        const g = seaGame(a),
+          r = trial(g);
+        g.speed = 4;
+        const f = trial(g);
+        if (
+          r.trace.join() !== f.trace.join() ||
+          !r.events.some((e) => e.t === 78)
+        )
+          return false;
+        const test = { ...g, flood: true };
+        if (
+          adjacent(test, 1).includes(2) ||
+          !adjacent(test, 1).includes(3) ||
+          adjacent(test, 1).includes(4)
+        )
+          return false;
+      }
+      return true;
+    }),
+  );
+  await tap("#seaFight");
+  await tap("#holdSea");
+  assert(await p.isVisible("#pauseTide"));
+  await tap("#finishSea");
+  assert(await p.evaluate(() => !seaStore()));
+};
+
 (async () => {
   const browser = await (process.env.WEBKIT ? webkit : chromium).launch();
   try {

@@ -1,6 +1,6 @@
 const shellHash =
-  "8186ee2275dbb65903435d462a0efabfd049873b9299b07831f622201e7ed19b";
-const version = "runosvet-v33-" + shellHash.slice(0, 12);
+  "eb54c72903aa3c10dcdd1ff056a648bab30b34eb90a0379e84d727d6cc252c72";
+const version = "runosvet-v34-" + shellHash.slice(0, 12);
 const files = [
   "./",
   "index.html",
@@ -44,6 +44,8 @@ const files = [
   "mira.css",
   "banks.js",
   "banks.css",
+  "cathedral.js",
+  "cathedral.css",
   "ui.js",
   "interface.js",
   "interface.css",
