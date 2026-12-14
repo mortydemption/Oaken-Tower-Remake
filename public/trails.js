@@ -419,10 +419,6 @@ function townMotion(map) {
   trail.id = "trailVista";
   trail.hidden = true;
   map.append(trail);
-  const lens = document.createElement("button");
-  lens.id = "openTrails";
-  lens.dataset.page = "4";
-  map.append(lens);
   function move(x, y) {
     if (subtle()) return;
     map.style.setProperty("--dx", x.toFixed(3));
@@ -453,8 +449,6 @@ function townMotion(map) {
     stage.classList.toggle("litForge", !!c.lv[3]);
     stage.classList.toggle("litTower", !!c.lv[5]);
     trail.hidden = !active;
-    lens.dataset.page = active ? "0" : "4";
-    lens.innerHTML = active ? "‹ Город" : "✧ Гильдия · " + trailStatus(c);
     if (active) {
       const key = [id, !!c.trail.trip, !!subtle()].join("-");
       if (trail.dataset.key !== key) {

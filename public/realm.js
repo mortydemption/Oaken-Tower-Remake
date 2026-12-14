@@ -101,16 +101,12 @@ function goHome() {
     sessionStorage.removeItem("mode");
   } catch {}
   save();
-  const normal = storage("runosvet", fresh());
-  $("#enter").textContent = !normal.unclaimed
-    ? "Продолжить · " + normal.round + "/12"
-    : "Начать поход";
   $(".togglesound").innerHTML = icon(sound ? "sound" : "mute");
   $("#game").hidden = true;
   $("#home").hidden = false;
   window.scrollTo(0, 0);
   homeStars();
-  cityHome();
+  $("#town").onclick = () => openCity("home");
   homeParticles();
 }
 function playMode(game) {

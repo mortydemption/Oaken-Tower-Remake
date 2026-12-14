@@ -227,10 +227,6 @@ function landTitle(l) {
   return l.marks.reduce((sum, n) => sum + landLevel(n), 0) + " / 27";
 }
 function drawLands(map, c, active, focus) {
-  const btn = map.querySelector("#worldKey");
-  btn.hidden = map.classList.contains("journey");
-  btn.dataset.page = active ? "0" : "5";
-  btn.innerHTML = active ? "‹ Город" : "⚑ Земли · " + landTitle(c.lands);
   map.classList.toggle("world", active);
   const board = map.querySelector("#landBoard");
   board.hidden = !active;

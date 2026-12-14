@@ -128,14 +128,8 @@ function routeLaws() {
   );
 }
 function homeStars() {
-  const book = skyBook(),
-    run = storage("rvVoyage", null);
-  const ongoing =
-    run && validSky(run) && run.sky && !["won", "lost"].includes(run.stage);
-  $("#atlas").innerHTML =
-    "<span>Звёздный атлас</span><small>" +
-    (ongoing ? "Раунд " + run.round : totalStars(book) + " / 54 ★") +
-    "</small>";
+  const book = skyBook();
+  homePanel();
   $("#atlas").onclick = () => openAtlas();
   $(".inner .sigil").innerHTML =
     book.emblem != null ? starSvg(book.emblem) : emblem;

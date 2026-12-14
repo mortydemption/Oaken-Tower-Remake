@@ -716,6 +716,10 @@ function startReactions() {
     '<button id="chainFeed">Срабатывания связок ↗</button>',
   );
   $("#chainFeed").onclick = () => reviewFight("links");
+  $("#guide").onclick = null;
+  $("#guide").onkeydown = null;
+  $("#guide").removeAttribute("role");
+  $("#guide").removeAttribute("tabindex");
   $("#guide").innerHTML = '<button id="gearFeed">Эффекты снаряжения ↗</button>';
   $("#gearFeed").onclick = () => reviewFight("gear");
   $("#gearFeed").innerHTML = '<span class="foeTip"></span>';

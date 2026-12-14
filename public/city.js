@@ -315,28 +315,27 @@ const townSigils = [
   "M12 1 20 10 12 23 4 10zM4 10h16M12 1l-3 9 3 13 3-13z",
   "M12 2 21 6v10l-9 6-9-6V6zM12 6l2 4 4 2-4 1-2 5-2-5-4-1 4-2z",
 ];
+function materialLabel(n, i, stock, labels) {
+  return n || labels
+    ? '<span class="ore ore' +
+        i +
+        (stock && n > stock[i] ? " short" : "") +
+        '" title="' +
+        materials[i] +
+        '" aria-label="' +
+        materials[i] +
+        " " +
+        n +
+        '"><svg viewBox="0 0 24 24"><path d="' +
+        townSigils[i] +
+        '"/></svg>' +
+        (labels ? "<small>" + materials[i] + "</small>" : "") +
+        n +
+        "</span>"
+    : "";
+}
 function townGoods(list, stock, labels = false) {
-  return list
-    .map((n, i) =>
-      n || labels
-        ? '<span class="ore ore' +
-          i +
-          (stock && n > stock[i] ? " short" : "") +
-          '" title="' +
-          materials[i] +
-          '" aria-label="' +
-          materials[i] +
-          " " +
-          n +
-          '"><svg viewBox="0 0 24 24"><path d="' +
-          townSigils[i] +
-          '"/></svg>' +
-          (labels ? "<small>" + materials[i] + "</small>" : "") +
-          n +
-          "</span>"
-        : "",
-    )
-    .join("");
+  return list.map((n, i) => materialLabel(n, i, stock, labels)).join("");
 }
 function citySummary(v) {
   if (!v) return "";
@@ -415,19 +414,6 @@ function townReport(r) {
     "</div>"
   );
 }
-function cityHome() {
-  const c = cityRead();
-  $("#town").innerHTML =
-    "<span>Мой город</span><small>" +
-    ((c.trail.last && !c.trail.trip) ||
-    (c.trail.trip && !trailLeft(c.trail.trip) && !c.trail.trip.more)
-      ? "Отряд вернулся"
-      : !c.lv[1]
-        ? "Освоить"
-        : "Ур. " + c.lv[0] + " · " + c.name) +
-    "</small>";
-  $("#town").onclick = () => openCity("home");
-}
 const districtInfo = [
   (n) =>
     "Предел районов " +
@@ -464,10 +450,10 @@ function recommendation(c) {
     )[0] ?? 0
   );
 }
-function openCity(origin, land = null) {
+function openCity(origin, land = null, initial = 0) {
   let c = cityRead(),
     selected = recommendation(c),
-    page = land == null ? 0 : 5,
+    page = land == null ? initial : 5,
     flags = false,
     focus = land ?? realmFocus(c);
   const income = collectCity(c);
@@ -479,7 +465,7 @@ function openCity(origin, land = null) {
   cityWrite(c);
   modal(
     "Мой город",
-    '<section id="townView"><div id="townTop"><button id="rename"></button><div id="stocks"></div></div><div id="townBody"><div id="valley"></div><div id="council"><nav></nav><div id="townPanel"></div><div id="townNotice" role="status"></div><button id="sendGuide" class="gold" hidden></button><button class="gold" id="returnTown"></button></div></div></section>',
+    '<section id="townView"><div id="townTop"><button id="rename"></button><button id="stocks" aria-label="Казна и доход города" aria-expanded="false"></button></div><nav id="townNav" aria-label="Разделы города"></nav><div id="townBody"><div id="valley"></div><div id="council"><div id="townPanel"></div><div id="townNotice" role="status"></div><button id="sendGuide" class="gold" hidden></button><button class="gold" id="returnTown"></button></div></div></section>',
   );
   const map = $("#valley"),
     panel = $("#townPanel"),
@@ -488,7 +474,7 @@ function openCity(origin, land = null) {
   const leave = () => {
     dialog.close();
     if (origin === "result") result();
-    if (origin === "home") cityHome();
+    if (origin === "home") homePanel();
   };
   $("#close").onclick = leave;
   dialog.oncancel = (e) => {
@@ -497,7 +483,7 @@ function openCity(origin, land = null) {
   };
   $("#returnTown").textContent =
     origin === "home"
-      ? $("#enter").textContent
+      ? $("#enter span").textContent
       : origin === "result"
         ? "К итогам боя"
         : "Вернуться в поход";
@@ -543,12 +529,27 @@ function openCity(origin, land = null) {
       .join("") +
     '<div id="townHint"></div>';
   const present = townMotion(map);
-  map.insertAdjacentHTML(
-    "beforeend",
-    '<div id="landBoard" hidden></div><button id="worldKey" data-page="5"></button>',
-  );
-  view.querySelector("nav").innerHTML = ["Районы", "Совет", "Припасы", "Рубеж"]
-    .map((t, i) => '<button data-page="' + i + '">' + t + "</button>")
+  map.insertAdjacentHTML("beforeend", '<div id="landBoard" hidden></div>');
+  $("#townNav").innerHTML = [
+    "Районы",
+    "Совет",
+    "Припасы",
+    "Рубеж",
+    "Гильдия",
+    "Земли",
+  ]
+    .map(
+      (label, i) =>
+        "<button " +
+        (i === 4 ? 'id="openTrails"' : i === 5 ? 'id="worldKey"' : "") +
+        ' data-page="' +
+        i +
+        '">' +
+        glyph(["town", "book", "gift", "target", "compass", "flag"][i]) +
+        "<span>" +
+        label +
+        "</span><small></small></button>",
+    )
     .join("");
   function paint(msg = "", flash = false) {
     notice.innerHTML = msg;
@@ -560,7 +561,8 @@ function openCity(origin, land = null) {
       " ур." +
       (c.era ? " · Эпоха " + (1 + c.era) : "") +
       "</small>";
-    $("#stocks").innerHTML = townGoods(c.stock, null, true);
+    $("#stocks").innerHTML = townGoods(c.stock, null, true) + glyph("more");
+    $("#stocks").setAttribute("aria-expanded", false);
     const rec = recommendation(c);
     for (const el of map.querySelectorAll("[data-area]")) {
       const i = +el.dataset.area;
@@ -770,10 +772,77 @@ function openCity(origin, land = null) {
       (circuit ? "Три пути · " : "Отправить · ") +
       (circuit ? (id % 3 === 0 ? 60 : 90) : trailLength(id) * 5) +
       " мин";
-    view.querySelector("nav").hidden = page >= 4;
+    const nav = $("#townNav");
+    const canRaise = c.lv.filter(
+      (_, i) => !blocked(c, i) && affordable(c, buildCost(c, i)),
+    ).length;
+    const notes = [
+      canRaise ? canRaise + " улучш." : "Постройки",
+      "Поручения",
+      c.pack ? cargo[c.pack][0] : "На старт",
+      "Ур. " + c.rank,
+      trailStatus(c),
+      landTitle(c.lands),
+    ];
+    for (const el of nav.children) {
+      const i = +el.dataset.page;
+      el.querySelector("small").innerHTML = notes[i];
+      el.classList.toggle(
+        "noticeDot",
+        (i === 0 && canRaise > 0) ||
+          (i === 4 && !!c.trail.last && !c.trail.trip),
+      );
+    }
     panel.scrollTop = 0;
   }
+  $("#stocks").onclick = () => {
+    if ($("#treasury")) return paint();
+    $("#stocks").setAttribute("aria-expanded", true);
+    $("#sendGuide").hidden = true;
+    $("#returnTown").hidden = false;
+    notice.textContent = "";
+    panel.innerHTML =
+      '<section id="treasury"><h2>Городская казна</h2><p>Доход за 10 минут. Вне игры запасы копятся до 12 часов.</p>' +
+      production(c)
+        .map((rate, i) => {
+          const district = [1, 2, 5][i];
+          const source = [
+            "Лесопилка",
+            "Карьер",
+            "Обсерватория с 3 ур.",
+            "Победы над стражами",
+          ][i];
+          const tag = district ? "button" : "div";
+          return (
+            "<" +
+            tag +
+            (district ? ' data-area="' + district + '"' : "") +
+            ">" +
+            materialLabel(c.stock[i], i, null, true) +
+            "<small>" +
+            source +
+            "</small><b>" +
+            (rate ? "+" + rate : "—") +
+            "</b>" +
+            (district ? glyph("more") : "") +
+            "</" +
+            tag +
+            ">"
+          );
+        })
+        .join("") +
+      '<button data-page="' +
+      page +
+      '">Назад</button></section>';
+    panel.scrollTop = 0;
+    if (
+      window.innerWidth < 711 &&
+      panel.getBoundingClientRect().top > innerHeight * 0.6
+    )
+      panel.scrollIntoView({ block: "nearest" });
+  };
   $("#rename").onclick = () => {
+    $("#stocks").setAttribute("aria-expanded", false);
     $("#sendGuide").hidden = true;
     $("#returnTown").hidden = false;
     panel.innerHTML =
@@ -790,7 +859,8 @@ function openCity(origin, land = null) {
     const el = e.target.closest("button");
     if (!el || !view.isConnected || !view.contains(el) || el.disabled) return;
     const d = el.dataset;
-    if (el.id === "rename" || el.id === "returnTown") return;
+    if (el.id === "rename" || el.id === "stocks" || el.id === "returnTown")
+      return;
     const latest = cityRead();
     if (JSON.stringify(c) !== JSON.stringify(latest)) {
       c = latest;
@@ -848,8 +918,11 @@ function openCity(origin, land = null) {
     } else if (d.area != null) {
       page = 0;
       selected = +d.area;
-    } else if (d.page != null) page = +d.page;
-    else if (
+    } else if (d.page != null) {
+      page = +d.page;
+      if (page === 4) book = false;
+      if (page === 5) flags = false;
+    } else if (
       el.id === "raise" &&
       !blocked(c, selected) &&
       spend(c, buildCost(c, selected))

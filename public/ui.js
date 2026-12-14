@@ -59,9 +59,17 @@ function save() {
 }
 const fx = newSFX;
 function toast(msg) {
-  $("aside").textContent = msg;
+  const host = dialog.open ? dialog : document.body;
+  let box = host.querySelector(":scope > aside");
+  if (!box) {
+    box = document.createElement("aside");
+    box.setAttribute("role", "status");
+    host.append(box);
+  }
+  document.querySelectorAll("aside").forEach((n) => (n.textContent = ""));
+  box.textContent = msg;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => ($("aside").textContent = ""), 2000);
+  toastTimer = setTimeout(() => (box.textContent = ""), 3000);
 }
 function btn(id, text, cls = "") {
   return '<button id="' + id + '" class="' + cls + '">' + text + "</button>";
@@ -104,6 +112,7 @@ function modal(title, body, actions = {}, dismiss = true) {
     };
     controls.append(el);
   }
+  if (dismiss) $("#close").ariaLabel = "Закрыть";
   dialog.showModal();
   dialog.scrollTop = 0;
 }
@@ -398,27 +407,9 @@ function draw() {
   stats();
   const used = s.slots.filter(Boolean).length;
   $("#title").innerHTML = "Снаряжение <small>" + used + " / 8</small>";
-  $("#guide").textContent =
-    sel >= 0
-      ? "Выберите место. Зелёным показаны новые связки, красным — потерянные."
-      : !used
-        ? "Купите предмет в лавке."
-        : s.round === 1 && used <= 3
-          ? "Купите предметы в лавке. Всё снаряжение срабатывает автоматически."
-          : s.round === 1
-            ? "Нажмите «В бой». Золото перейдёт в следующий раунд."
-            : s.round === 2
-              ? "Покупка копии повышает уровень предмета. Максимум — III."
-              : s.round === 3
-                ? "Перетащите предметы, чтобы собрать новые связки по горизонтали или вертикали."
-                : foes[b.k] + " · " + traits[b.k] + ".";
-  if (sel < 0 && s.hunt != null) $("#guide").textContent = hunts[s.hunt][1];
-  else if (
-    sel < 0 &&
-    earned(s) > (s.marks || []).filter((k) => k != null).length
-  )
+  if (sel >= 0)
     $("#guide").textContent =
-      "В кузнице можно бесплатно усилить ячейку печатью.";
+      "Выберите место. Зелёным показаны новые связки, красным — потерянные.";
   $("#resonance").replaceChildren();
   showAlignment();
   $("#slots").innerHTML = s.slots
@@ -637,6 +628,7 @@ function draw() {
   document
     .querySelectorAll("[data-buy]")
     .forEach((el) => (el.onclick = () => buy(+el.dataset.buy)));
+  prepareControls();
   if (s.guest != null) visitorCard();
   else if (s.stage !== "shop") result();
 }
@@ -1131,9 +1123,7 @@ function report() {
       "</tbody></table><small>¹ Включая лечение сверх максимума. Яд и горение посчитаны отдельно.</small></details>"
     : "";
   return (
-    starReport(r) +
-    townReport(r) +
-    '<div class="trophy">' +
+    '<div class="battleReceipt"><div class="receiptMain"><div class="trophy">' +
     art(r.id) +
     '</div><div class="report">' +
     (r.time === (r.deadline || limit) &&
@@ -1156,6 +1146,9 @@ function report() {
     " &nbsp; Создано щита · " +
     r.shield +
     (r.threats ? "<br>Ослаблено атак · " + r.breaks + " / " + r.threats : "") +
+    "</div></div>" +
+    starReport(r) +
+    townReport(r) +
     "</div>" +
     (r.mastery && s.hero != null
       ? '<div class="advice">' +
@@ -1437,18 +1430,16 @@ hint(
 );
 hint($("#menu"), "Дары, перенос сохранения и новый поход");
 $("#sound").onclick = mixer;
-$("#help").onclick = () => {
-  stopForInfo();
-  modal(
-    "Как играть",
-    "<p>Пройдите 12 раундов с тремя жизнями. После каждого боя здоровье восстанавливается.</p><p><b>1. Лавка.</b> Цена на кнопке покупки. Нажмите на название для подробностей. Копии повышают уровень до III. В карточке можно выбрать место покупки и закрепить один товар до выкупа. Золото сохраняется.</p><p><b>2. Снаряжение.</b> Восемь ячеек для оружия, брони и рун. Перетаскивайте их или выбирайте места касанием. Нажмите «Связки», чтобы узнать, что поставить рядом. Три руны одной школы включают резонанс. Третий предмет брони и каждый следующий снижают базовый щит от брони. Процент указан в подсказке.</p><p><b>3. Артефакты.</b> Два отдельных места для постоянных эффектов. Перед раундами 3, 6, 9 и 11 вас встретит путник. Он предлагает особую вещь, услугу или золото. Носить можно один уникум. Он действует на каждое оружие отдельно. Если оружия нет, эффект получает руна в первой ячейке.</p><p><b>4. Бой.</b> Таймеры идут одновременно. Победите за 40 секунд. Щит принимает обычный урон. Горение и яд действуют каждую секунду, яд проходит сквозь щит.</p><p><b>5. Охота.</b> Один раз за главу можно заработать печать за усиленного врага. В кузнице выберите ячейку и назначьте ей бонус. Сравнить сборки без риска можно на полигоне.</p><p><b>6. Перепутья.</b> В раундах 2, 5, 8 и 10 откройте «Дар» до боя. Выберите талисман или услугу. Испытание даёт шанс получить оба талисмана. Один активный талисман срабатывает вместе с предметом в отмеченной ячейке. Переносите его через «Сумку».</p><p><b>7. Герой.</b> Нажмите на героя или полосу талантов. Новые ступени открываются в раундах 1, 4 и 8. По умолчанию выбрана первая ветка. Можно смешивать таланты и менять их перед каждым боем.</p>",
-  );
-};
+$("#help").onclick = () => fieldGuide();
 $("#menu").onclick = () => {
   stopForInfo();
   modal(
-    "Поход",
-    "<p>Игра сохраняется в этом браузере перед боем и после него.</p><p>Дары — " +
+    "Меню похода",
+    '<div id="pauseSummary"><b>' +
+      (s.hero != null ? heroes[s.hero].name + " · " : "") +
+      "Раунд " +
+      s.round +
+      " / 12</b><small>Автосохранение в этом браузере</small></div><p>Дары — " +
       (s.perks.map((i) => perks[i].join(". ")).join(" ") || "пока нет") +
       "</p>",
     {
@@ -1480,8 +1471,9 @@ $("#menu").onclick = () => {
           }),
     },
   );
+  groupRunMenu();
 };
-$("#manual").onclick = () => $("#help").click();
+$("#manual").onclick = () => fieldGuide(1);
 const widePhone = matchMedia(
   "(orientation:landscape) and (max-height:540px) and (max-width:1024px)",
 );
@@ -1494,7 +1486,12 @@ widePhone.addEventListener("change", () => {
 fieldObserver.observe($("#arena .field"));
 if ("serviceWorker" in navigator && location.protocol !== "file:")
   navigator.serviceWorker.register("sw.js").catch(() => {});
-if (typeof newLands === "function" && $("#fieldFlag")) initRealm();
+if (
+  typeof homePanel === "function" &&
+  typeof newLands === "function" &&
+  $("#fieldFlag")
+)
+  initRealm();
 else
   modal(
     "Обновление игры",
