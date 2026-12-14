@@ -1,0 +1,17 @@
+{
+  "name": "runosvet",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "node test.mjs",
+    "start": "node server.cjs"
+  },
+  "keywords": [],
+  "author": "",
+  "devDependencies": {
+    "@fontsource/manrope": "^5.3.2",
+    "@fontsource/spectral": "^5.3.1",
+    "playwright": "^1.55.0"
+  },
+  "private": true
+}

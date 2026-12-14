@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  /><meta name="theme-color" content="#17232c" /><link
+    rel="icon"
+    href="icon.svg"
+  /><title>Руносвет — Поход мага</title>
+  <link rel="stylesheet" href="style.css" /><link
+    rel="manifest"
+    href="app.webmanifest"
+  />
+  <header>
+    <div class="wrap">
+      <b class="logo"><i class="item" style="--x: 3; --y: 3"></i>Руносвет</b>
+      <div class="route"></div>
+      <div class="tools">
+        <span id="lives"></span><button id="sound" aria-label="Звук"></button
+        ><button id="help" aria-label="Правила">?</button
+        ><button id="menu" aria-label="Настройки"></button>
+      </div>
+    </div>
+  </header>
+  <section id="arena">
+    <div class="field">
+      <div class="unit" id="hero">
+        <div class="stats"></div>
+        <div class="actor"></div>
+      </div>
+      <div class="unit" id="monster">
+        <div class="stats"></div>
+        <div class="actor"></div>
+      </div>
+    </div>
+  </section>
+  <main class="wrap">
+    <div class="belt">
+      <div>
+        <h2 id="title"></h2>
+        <div id="bonus"></div>
+      </div>
+      <div id="slots"></div>
+      <div id="play"></div>
+    </div>
+    <section id="shop"></section>
+  </main>
+  <dialog></dialog>
+  <aside></aside>
+  <script src="core.js"></script>
+  <script src="ui.js"></script>
+</html>

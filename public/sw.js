@@ -1,0 +1,49 @@
+const version = "runosvet-v1";
+const files = [
+  "./",
+  "index.html",
+  "style.css",
+  "core.js",
+  "ui.js",
+  "bg.png",
+  "actors.png",
+  "items.png",
+  "icon.svg",
+  "app.webmanifest",
+  ...["spectral", "manrope"].flatMap((name) =>
+    ["latin", "cyrillic"].map((set) => name + "-" + set + "-700-normal.woff2"),
+  ),
+];
+self.addEventListener("install", (e) =>
+  e.waitUntil(
+    caches
+      .open(version)
+      .then((c) => c.addAll(files))
+      .then(() => self.skipWaiting()),
+  ),
+);
+self.addEventListener("activate", (e) =>
+  e.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => k.startsWith("runosvet-") && k !== version)
+            .map((k) => caches.delete(k)),
+        ),
+      )
+      .then(() => self.clients.claim()),
+  ),
+);
+self.addEventListener("fetch", (e) => {
+  if (
+    e.request.method === "GET" &&
+    new URL(e.request.url).origin === location.origin
+  )
+    e.respondWith(
+      caches
+        .match(e.request, { ignoreSearch: true })
+        .then((hit) => hit || fetch(e.request)),
+    );
+});
