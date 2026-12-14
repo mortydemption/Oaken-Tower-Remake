@@ -681,6 +681,43 @@ cases[32] = async (p, tap) => {
   );
 };
 
+cases[33] = async (p, tap) => {
+  await p.evaluate(() => {
+    const a = seaNew(0, 45);
+    seaSave(a);
+    seaCamp(a);
+  });
+  await tap(".forgeVow summary");
+  await tap('[data-bank="2"]');
+  await tap("#seaFight");
+  await tap("#finishSea");
+  await tap("#seaCargo");
+  await tap("#bankGlass");
+  await tap('[data-pier="0"]');
+  await p.getByText("Вернуться", { exact: true }).tap();
+  assert(
+    await p.evaluate(() => {
+      const a = seaStore();
+      validateProfile(profileRead());
+      if (a.coins !== 4 || a.cargo || a.preview) return false;
+      const b = seaNew(0, 3);
+      b.step = 1;
+      b.detour = true;
+      b.route = 1;
+      if (setup(seaGame(b)).k !== 1) return false;
+      b.slots[2] = { id: 1, l: 3 };
+      b.slots[3] = { id: 6, l: 3 };
+      b.shortcut = true;
+      b.contract = 3;
+      seaSettle(b, trial(seaGame(b)));
+      return b.step === 3 && b.coins === 2;
+    }),
+  );
+  await p.reload();
+  await tap("#town");
+  assert(await p.isVisible("#valley .waterfront"));
+};
+
 (async () => {
   const browser = await (process.env.WEBKIT ? webkit : chromium).launch();
   try {

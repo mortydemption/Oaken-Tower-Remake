@@ -793,6 +793,7 @@ function openCity(origin, land = null, initial = 0) {
     paintCrossing(map, c, page);
     siegeBanner(map, c, page);
     seaPier(map, page);
+    paintBanks(map, page);
     if (page === 5 && !flags)
       panel.insertAdjacentHTML("afterbegin", siegePanel(c));
     const planning = page === 4 && !book && !c.trail.trip;

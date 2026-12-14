@@ -1,0 +1,43 @@
+.waterfront {
+  position: absolute;
+  bottom: 2%;
+  width: 29%;
+  left: 6%;
+  pointer-events: none;
+  filter: drop-shadow(0px 3px 4px #0009);
+}
+#valley .waterfront {
+  left: 36%;
+  bottom: 6%;
+  width: 18%;
+}
+.waterfront .glint {
+  fill: #88cbbc;
+}
+.waterfront.dusk .glint {
+  fill: #ffce70;
+  filter: drop-shadow(0 0 6px #ff9938);
+}
+.waterfront .sweep {
+  animation: beacon 4s ease-in-out infinite alternate;
+  transform-origin: 78px 16px;
+}
+.bankStory {
+  padding: 8px 10px;
+  border-left: 2px solid #e4b573;
+  background: #163432;
+  margin: 8px 0;
+  font: 15px r;
+}
+.bankStory button,
+.forgeVow button {
+  margin-top: 6px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .waterfront .sweep {
+    animation: none;
+  }
+}
+.subtle .waterfront .sweep {
+  animation: none;
+}

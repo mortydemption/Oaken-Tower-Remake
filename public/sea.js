@@ -421,6 +421,7 @@ function seaCamp(a, sel = -1, r = null) {
     (el) =>
       (el.onclick = () => {
         const top = dialog.scrollTop;
+        if (a.preview) return bankTest(a, +el.dataset.pier);
         seaBuy(a, +el.dataset.pier);
         refresh();
         dialog.scrollTop = top;
