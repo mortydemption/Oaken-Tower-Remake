@@ -133,6 +133,7 @@ function roadMenu() {
       "</details>",
   );
   if (waiting) {
+    forestGift();
     $("#wager").onchange = () =>
       ($("#siteService").disabled = !service.possible || $("#wager").checked);
     $("#siteService").onclick = () => {

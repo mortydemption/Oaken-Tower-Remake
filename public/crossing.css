@@ -1,0 +1,39 @@
+.crossing {
+  border: 1px solid #a58955;
+  background: linear-gradient(115deg, #23433f, #0c1b22);
+  padding: 10px;
+  border-radius: 7px;
+  margin: 6px 0 12px;
+  text-align: left;
+}
+.crossing summary {
+  font: 18px p;
+  color: #ffdfa1;
+  cursor: pointer;
+}
+.crossing small {
+  display: block;
+  padding: 5px;
+}
+#valley .crossArt {
+  pointer-events: none;
+  position: absolute;
+  width: 25%;
+  left: 27%;
+  bottom: 7%;
+  z-index: 1;
+  filter: drop-shadow(0 2px 2px #251707);
+}
+.crossArt circle {
+  filter: drop-shadow(0 0 5px #ff9500);
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.subtle) .crossArt circle {
+    animation: lamplight 2s ease-in-out infinite alternate;
+  }
+}
+@keyframes lamplight {
+  to {
+    opacity: 0.56;
+  }
+}

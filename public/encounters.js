@@ -29,6 +29,7 @@ function visitorCard() {
     false,
   );
   dialog.classList.add("visit");
+  bridgeTrade();
   for (const el of dialog.querySelectorAll("[data-choice]"))
     el.onclick = () => {
       if (!acceptVisit(s, Number(el.dataset.choice))) return;

@@ -833,6 +833,7 @@ function start({ confirmed = false } = {}) {
   draw();
   undo = null;
   window.scrollTo(0, 0);
+  if (!s.daily) s.trailRun ??= crypto.randomUUID();
   replayInput = s.daily || s.sky ? null : { game: structuredClone(s) };
   running = true;
   updateCalling();
@@ -1729,6 +1730,11 @@ function transfer() {
             undo = null;
             s = {
               sky: a.sky,
+              trailRun:
+                typeof a.trailRun === "string" &&
+                /^[a-f0-9-]{36}$/.test(a.trailRun)
+                  ? a.trailRun
+                  : undefined,
               charter: a.charter,
               round: a.round,
               plans: a.plans,

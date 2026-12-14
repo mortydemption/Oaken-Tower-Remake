@@ -132,6 +132,66 @@ cases[23] = async (p, tap) => {
   assert(await p.isVisible(".honour"));
 };
 
+cases[24] = async (p, tap) => {
+  await p.evaluate(() => {
+    let c = cityStart();
+    c.lands.marks[0] = 2;
+    cityWrite(c);
+  });
+  await tap("#town");
+  await tap('#townNav [data-page="1"]');
+  await tap(".crossing summary");
+  await tap('[data-path="1"]');
+  await tap("[data-lumber]");
+  await tap("#close");
+  await p.reload();
+  assert(
+    await p.evaluate(() => {
+      const c = cityRead(),
+        g = embark(0);
+      g.trailRun = "demo";
+      g.slots[2] = { id: 35, l: 1 };
+      g.report = { shield: 0, dot: 0, time: 200 };
+      if (c.stock[0] !== 12 || !c.crossing.paid) return false;
+      for (const round of [1, 1, 2, 3]) {
+        g.round = round;
+        crossingWin(c, g);
+      }
+      if (c.crossing.reward !== 1 || c.crossing.wins.length !== 3) return false;
+      cityWrite(c);
+      g.met = [];
+      g.guest = 0;
+      playMode(g);
+      return true;
+    }),
+  );
+  await tap(".crossing summary");
+  await tap("[data-barter]");
+  assert(
+    await p.evaluate(() => {
+      const c = cityRead();
+      if (c.crossing.reward || s.guest != null) return false;
+      chooseCrossing(c, 2);
+      c.trail.visits[0]++;
+      s.slots[1] = { id: 4, l: 1 };
+      s.slots[2] = { id: 12, l: 1 };
+      for (const round of [4, 5, 6]) {
+        s.round = round;
+        crossingWin(c, s);
+      }
+      if (!validCity(c) || c.crossing.reward !== 2) return false;
+      cityWrite(c);
+      s.round = 8;
+      planRoad(s);
+      draw();
+      return true;
+    }),
+  );
+  await tap("#road");
+  await tap("#reroute");
+  assert.equal(await p.evaluate(() => cityRead().crossing.reward), 0);
+};
+
 (async () => {
   const browser = await (process.env.WEBKIT ? webkit : chromium).launch();
   try {
