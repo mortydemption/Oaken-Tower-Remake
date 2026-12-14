@@ -506,6 +506,19 @@ function setup(s) {
   applyHunt(s, battle);
   roadFight(s, battle);
   if (s.sky) skySetup(s, battle);
+  if (
+    s.siege &&
+    !s.sky &&
+    !s.daily &&
+    s.round % 4 === 0 &&
+    s.round === 4 * (4 - countBits(s.siege.mask))
+  ) {
+    battle.siege = { ...s.siege, waves: 0 };
+    if (s.siege.mask & 1)
+      battle.ready = battle.ready.map(
+        (n, i) => n + (i >= 4 === s.siege.night ? 6 : 0),
+      );
+  }
   return battle;
 }
 function tick(s, b) {
@@ -804,6 +817,23 @@ function tick(s, b) {
     b.rage = true;
     b.atk = Math.round(b.atk * (b.chilled ? 1.15 : 1.25));
     phase = b.chilled ? "Остывший пепел · сила +15%" : "Ярость · сила +25%";
+  }
+  if (b.siege && b.enemy) {
+    const a = b.siege,
+      changes = [];
+    if (a.mask & 2 && hit > 0 && ++a.waves % 5 === 0) {
+      b.armor += 18;
+      changes.push("Кузницы · +18 щита");
+    }
+    if (a.mask & 4 && !a.storm && b.enemy * 2 <= b.max) {
+      a.storm = true;
+      if (b.fire || b.poison >= 4) changes.push("Буря погашена");
+      else {
+        b.atk = Math.round(b.atk * 1.15);
+        changes.push("Буря · атака +15%");
+      }
+    }
+    if (changes.length) phase = [phase, ...changes].filter(Boolean).join(" · ");
   }
   b.next += slow - 1;
   if (!b.next && b.enemy) {

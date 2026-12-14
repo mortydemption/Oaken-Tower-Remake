@@ -380,6 +380,13 @@ function draw() {
   hideTip();
   s = migrate(s);
   delete s.unclaimed;
+  if (s.stage === "shop") {
+    delete s.siege;
+    if (!s.daily && !s.sky && s.round % 4 === 0) {
+      const order = siegeStamp(s, cityRead());
+      if (order) s.siege = order;
+    }
+  }
   if (document.body.classList.contains("combat")) {
     document.body.classList.remove("alternatePane");
     $("#loadout").scrollTop = 0;
@@ -388,8 +395,11 @@ function draw() {
   save();
   b = setup(s);
   drawChapter();
+  $("#arena").classList.toggle("sieging", !!b.siege);
   $("#scout").textContent =
-    (s.round % 4 === 0 ? "Босс · " : "") + enemyMoves[b.k] + " · Разведка ›";
+    (b.siege ? "Осада · " : s.round % 4 === 0 ? "Босс · " : "") +
+    enemyMoves[b.k] +
+    " · Разведка ›";
   $("#scout").classList.toggle("bossRound", s.round % 4 === 0);
   $(".route").innerHTML =
     "<span>" +

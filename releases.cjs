@@ -192,6 +192,63 @@ cases[24] = async (p, tap) => {
   assert.equal(await p.evaluate(() => cityRead().crossing.reward), 0);
 };
 
+cases[25] = async (p, tap) => {
+  await p.evaluate(() => {
+    const c = cityStart();
+    c.lands.marks.fill(8);
+    c.trail.visits.fill(1);
+    cityWrite(c);
+  });
+  await tap("#town");
+  await tap("#worldKey");
+  await tap('details:has([data-siege="start"]) summary');
+  await tap('[data-siege="start"]');
+  assert.equal(
+    await p.evaluate(() => {
+      const base = cityRead();
+      if (!base.siege) return "missing";
+      for (let flag = 0; flag < 4; flag++)
+        for (let rank = 0; rank <= 20; rank++)
+          for (let last = 0; last < 3; last++) {
+            const c = structuredClone(base),
+              g = embark(last);
+            g.charter = [10, 10, 10, 1, 3, rank, 0, flag];
+            for (const round of [4, 8, 12]) {
+              g.round = round;
+              g.siege = siegeStamp(g, c);
+              if (
+                !g.siege ||
+                siegeStamp({ ...g, daily: "test" }, c) ||
+                siegeStamp({ ...g, sky: true }, c)
+              )
+                return "stamp";
+              const run = trial(g);
+              if (!run.state.siege || !Number.isFinite(run.state.hp))
+                return "battle";
+              if (!siegeFinish(c, g) || siegeFinish(c, g)) return "finish";
+              if (round !== 12)
+                issueSiege(
+                  c,
+                  String(
+                    [0, 1, 2].find(
+                      (i) => i !== last && c.siege.mask & (1 << i),
+                    ),
+                  ),
+                );
+              if (!validCity(c)) return "invalid";
+            }
+            if (c.siege.badges !== 1 << last) return "badge";
+            issueSiege(c, "night");
+            if (!c.siege.night) return "night";
+          }
+      return "ok";
+    }),
+    "ok",
+  );
+  await tap('[data-siege="pause"]');
+  assert(await p.evaluate(() => cityRead().siege.paused));
+};
+
 (async () => {
   const browser = await (process.env.WEBKIT ? webkit : chromium).launch();
   try {

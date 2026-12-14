@@ -72,7 +72,7 @@ const { chromium, webkit } = require("playwright"),
       () => navigator.serviceWorker.controller?.state === "activated",
     );
     const cache = await page.evaluate(() => caches.keys());
-    assert.ok(cache.some((x) => x.startsWith("runosvet-v24-")));
+    assert.ok(cache.some((x) => x.startsWith("runosvet-v25-")));
     if (!process.env.GAME_URL) phase = 4;
     if (!process.env.WEBKIT) await page.context().setOffline(true);
     await page.reload();

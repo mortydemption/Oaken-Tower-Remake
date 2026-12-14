@@ -58,6 +58,7 @@ function validCity(c) {
     (c.trail === undefined || validTrail(c.trail)) &&
     (c.lands === undefined || validLands(c.lands)) &&
     (c.crossing === undefined || validCrossing(c.crossing)) &&
+    (c.siege === undefined || validSiege(c.siege)) &&
     int(c.era)
   );
 }
@@ -305,11 +306,12 @@ function cityReward(g, win) {
     loot[2] += 10;
   }
   const land = win ? conquerLand(c, g, loot) : null;
+  const siege = win && c.siege ? siegeFinish(c, g) : null;
   const crossing = win && c.crossing ? crossingWin(c, g) : null;
   deposit(c, loot);
 
   return cityWrite(c)
-    ? { loot, jobs, record, offline, arrival, land, crossing }
+    ? { loot, jobs, record, offline, arrival, land, crossing, siege }
     : null;
 }
 
@@ -388,6 +390,9 @@ function townReport(r) {
     (ready ? " <small>↑ " + districts[next] + "</small>" : " ›") +
     "</button>" +
     (r.city.crossing ? "<small>" + r.city.crossing + "</small>" : "") +
+    (r.city.siege
+      ? '<button data-realm="0">' + r.city.siege + "</button>"
+      : "") +
     landReport(r.city.land) +
     (!s.daily && c.lands.pin >= 0 && c.lands.pin !== r.city.land?.id
       ? '<small class="goalMiss">Цель · ' +
@@ -480,6 +485,7 @@ function openCity(origin, land = null, initial = 0) {
     dialog.close();
     if (origin === "result") result();
     if (origin === "home") homePanel();
+    if (origin === "menu" && !running && s.stage === "shop" && c.siege) draw();
   };
   $("#close").onclick = leave;
   dialog.oncancel = (e) => {
@@ -772,6 +778,9 @@ function openCity(origin, land = null, initial = 0) {
     if (page === 4) panel.innerHTML = trailPanel(c, id, book, circuit);
     if (page === 1) panel.insertAdjacentHTML("afterbegin", crossingPanel(c));
     paintCrossing(map, c, page);
+    siegeBanner(map, c, page);
+    if (page === 5 && !flags)
+      panel.insertAdjacentHTML("afterbegin", siegePanel(c));
     const planning = page === 4 && !book && !c.trail.trip;
     $("#returnTown").hidden = planning;
     $("#sendGuide").hidden = !planning;
@@ -882,7 +891,8 @@ function openCity(origin, land = null, initial = 0) {
       flash = false;
     if (finishTrail(c))
       msg = c.trail.trip ? "Этап пройден" : "Отряд вернулся с добычей";
-    if (d.path != null) chooseCrossing(c, +d.path);
+    if (d.siege != null) issueSiege(c, d.siege);
+    else if (d.path != null) chooseCrossing(c, +d.path);
     else if (
       d.lumber != null &&
       c.crossing?.path === 1 &&

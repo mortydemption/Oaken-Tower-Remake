@@ -500,6 +500,9 @@ function scout(round = s.round) {
           counterText(b, m) +
           ".</p>"
         : "") +
+      (state.siege
+        ? '<div class="crossing">Осада' + siegeText(state.siege) + "</div>"
+        : "") +
       "<h3>Первые удары по вашей сборке</h3>" +
       '<div id="strikeList">' +
       strikeList(rows) +

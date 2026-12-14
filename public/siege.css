@@ -1,0 +1,29 @@
+.siegeCrests {
+  position: absolute;
+  pointer-events: none;
+  top: 2%;
+  left: 3%;
+  display: flex;
+  gap: 6px;
+  z-index: 1;
+}
+.siegeCrests span {
+  background: linear-gradient(#925829, #462625);
+  clip-path: polygon(0 0, 100% 0, 100% 75%, 50% 100%, 0 75%);
+  color: #ffdb95;
+  padding: 6px 3px 14px;
+  border-top: 3px solid #efc26f;
+}
+.siegeCrests span:nth-child(2) {
+  background: #27504a;
+}
+.siegeCrests span:nth-child(3) {
+  background: #43356b;
+}
+dialog .crossing button[data-siege] {
+  margin: 4px auto;
+}
+#arena.sieging #scout {
+  background: linear-gradient(90deg, #482329d9, #762f26df, #482329d9);
+  color: #fff0c0;
+}
