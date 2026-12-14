@@ -832,6 +832,7 @@ function start({ confirmed = false } = {}) {
   draw();
   undo = null;
   window.scrollTo(0, 0);
+  replayInput = s.daily || s.sky ? null : { game: structuredClone(s) };
   running = true;
   updateCalling();
   b.proc = {};
@@ -1074,6 +1075,7 @@ function step() {
         : win
           ? "reward"
           : "retry";
+    if (!win && replayInput) replayInput.report = s.report;
     if (win) {
       s.report.award = bossAward(s);
       if (s.sky && [4, 8].includes(s.round)) s.fork = skyFork(s);
@@ -1164,6 +1166,7 @@ function report() {
     r.shield +
     (r.threats ? "<br>Ослаблено атак · " + r.breaks + " / " + r.threats : "") +
     "</div></div>" +
+    (replayInput?.report === r ? btn("studyLoss", "Разобрать бой") : "") +
     starReport(r) +
     townReport(r) +
     "</div>" +

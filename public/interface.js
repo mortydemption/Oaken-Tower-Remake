@@ -144,6 +144,19 @@ function prepAdvice() {
       "Можно сменить ветку перед боем",
       "#calling",
     ];
+  if (
+    !s.daily &&
+    !s.sky &&
+    s.round <= 5 &&
+    availableHunts(s).length &&
+    storage("rvHistory", []).some((r) => r.won)
+  )
+    return [
+      "target",
+      "Охота для ветерана",
+      "Усиленный бой за печать и 2 монеты",
+      "#hunt",
+    ];
   if (s.round % 4 === 0)
     return [
       "target",

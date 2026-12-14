@@ -1,0 +1,130 @@
+dialog:has(.lab) {
+  width: min(94vw, 630px);
+  padding: 15px;
+  scrollbar-width: thin;
+}
+.lab {
+  text-align: left;
+  line-height: 1.4;
+  color: #d8e7e5;
+}
+.lab :is(p, small) {
+  font: 14px/1.42 r;
+  margin: 8px 0;
+}
+.lab small {
+  display: block;
+  color: #a6c9c6;
+}
+.lab h3,
+.lab b,
+.trialLog summary {
+  color: #ffdf9d;
+}
+.lab .duo,
+.trialGrid,
+.labActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin: 10px 0;
+}
+.outcome {
+  background: #07181eba;
+  border: 1px solid #886d4a;
+  border-radius: 6px;
+  padding: 9px;
+  display: grid;
+  align-content: center;
+  font-size: 14px;
+}
+.outcome.success {
+  border-color: #58c7ab;
+  color: #aeffda;
+}
+.outcome strong {
+  font: 18px p;
+  color: #ffe2a8;
+}
+.outcome small {
+  margin-top: 0;
+}
+.trialGrid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.lab button {
+  margin: 0;
+  min-height: 42px;
+  font: 15px r;
+  white-space: normal;
+  padding: 7px;
+}
+.lab button[aria-pressed="true"] {
+  background: #28504d;
+  outline: 1px solid #ffdc94;
+}
+.trialGrid button {
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 5px 0;
+}
+.trialGrid .item {
+  width: 42px;
+  height: 42px;
+}
+.trialGrid small {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.trialLog {
+  padding: 10px;
+  border-block: 1px solid #47615f;
+}
+.trialLog summary {
+  cursor: pointer;
+}
+.labActions {
+  position: sticky;
+  bottom: -15px;
+  background: #10212a;
+  padding: 9px 0;
+  z-index: 3;
+  margin-bottom: 0;
+}
+.labActions > :last-child:nth-child(odd) {
+  grid-column: 1/-1;
+}
+@media (max-width: 520px) {
+  dialog:has(.lab) {
+    width: 98vw;
+    padding: 10px;
+  }
+  .outcome {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .labActions {
+    bottom: -10px;
+  }
+  .trialGrid {
+    gap: 4px;
+  }
+  .trialGrid small {
+    font-size: 11px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .trialGrid .item {
+    width: 32px;
+    height: 32px;
+  }
+  .trialGrid button {
+    flex-direction: row;
+  }
+  .labActions {
+    bottom: -8px;
+  }
+}

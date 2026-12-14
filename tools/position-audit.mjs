@@ -54,7 +54,10 @@ const {
 function fight(game) {
   const b = setup(game);
   while (b.hp && b.enemy) {
-    tick(game, b);
+    const event = tick(game, b);
+    if (strategy)
+      b.damageTaken =
+        (b.damageTaken || 0) + Math.max(0, event.ret - event.absorb);
     assert(b.turn <= b.deadline);
   }
   return b;
@@ -109,7 +112,10 @@ function buy(game) {
       game.gold -= items[id][2];
     }
 }
+const strategy = process.env.POLICY;
+const focus = {};
 const report = {
+  ...(strategy ? { strategy, focus } : {}),
   engineHash: createHash("sha256").update(source).digest("hex"),
   seeds: count,
   items: items.length,
@@ -135,19 +141,45 @@ for (let n = 0; n < count; n++)
       report.runs++;
       let first = true;
       while (true) {
+        if (strategy === "ranged" && h === 2)
+          g.shop.sort(
+            (a, b) =>
+              Number([35, 39, 43].includes(b)) -
+              Number([35, 39, 43].includes(a)),
+          );
         buy(g);
         if (currentSite(g)?.choice === null)
           assert(takePendant(g, n % 2, false));
+        if (strategy === "rows" && h === 2) {
+          // Distribute items by activation time, alternating rows.
+          const order = [0, 4, 1, 5, 2, 6, 3, 7],
+            gear = g.slots
+              .filter(Boolean)
+              .sort((a, b) => items[a.id][3] - items[b.id][3]);
+          g.slots.fill(null);
+          gear.forEach((x, i) => (g.slots[order[i]] = x));
+        }
         const stats = report.rounds[g.round - 1];
         const b = fight(g),
           win = !b.enemy;
         if (first) {
           stats.reached++;
+          if (strategy && [8, 11, 12].includes(g.round)) {
+            const row = (focus[
+              [h, g.round, g.round === 11 ? Number(b.chilled) : "all"].join("-")
+            ] ??= { reached: 0, deaths: 0, deathTicks: 0, damageTaken: 0 });
+            row.reached++;
+            row.damageTaken += b.damageTaken;
+            if (!win) {
+              row.deaths++;
+              row.deathTicks += b.turn;
+            }
+          }
           if (!win) {
             stats.firstLoss++;
             const state = JSON.stringify(g),
               rng = seed;
-            const { option, maxLinksWin } = rescue(g);
+            const { option, maxLinksWin } = strategy ? {} : rescue(g);
             if (maxLinksWin) stats.maxLinksWin++;
             assert.equal(JSON.stringify(g), state);
             assert.equal(seed, rng);
