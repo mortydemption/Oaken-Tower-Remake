@@ -105,7 +105,7 @@ onSea("panel", (a) => {
     );
   if (!a.contract) return "";
   let text = "";
-  if (a.mode === "fork") {
+  if (a.mode === "fork" && !a.chapter) {
     text =
       "<p>Лира ищет доски для шлюпок. " +
       [

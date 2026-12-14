@@ -128,6 +128,11 @@ function historyModal() {
     btn("seaLink", "Море колоколов", "gold"),
   );
   $("#seaLink").onclick = seaHub;
+  $("#libraryNav").insertAdjacentHTML(
+    "afterbegin",
+    btn("taleLink", "Последний маяк", "gold"),
+  );
+  $("#taleLink").onclick = () => sagaLobby();
   $("#cloud").onclick = () => cloudPanel();
   $("#weekly").onclick = () => weekly();
   dialog.querySelectorAll(".record").forEach((el, i) => {

@@ -1,0 +1,271 @@
+#home .subtitle.sagaLink {
+  cursor: pointer;
+  letter-spacing: 0.11em;
+  pointer-events: auto;
+  color: #ffe1a6;
+  position: relative;
+  z-index: 2;
+}
+.sagaLink:focus-visible {
+  outline: 2px solid #f3cf81;
+}
+.saga .duo button,
+.sagaStep button,
+.saga > button,
+.voyage button[data-chapterpick] {
+  margin: 5px 0;
+}
+.oceanChart {
+  position: relative;
+  border: 1px solid #a99163;
+  border-radius: 9px;
+  overflow: hidden;
+  background: radial-gradient(
+    ellipse at 35% 60%,
+    #45757c,
+    #143342 56%,
+    #0b1c25
+  );
+  aspect-ratio: 420/197;
+}
+.oceanChart svg {
+  width: 100%;
+  position: absolute;
+  inset: 0;
+}
+.voyage .oceanChart button {
+  position: absolute;
+  width: 32%;
+  font: 18px p;
+  color: #ffecbb;
+  transform: translate(-50%, -50%);
+  padding: 4px;
+  line-height: 1;
+  background: #0c1f2aeb;
+}
+.oceanChart button small {
+  font: 12px r;
+  margin: 3px;
+  color: #efd8ac;
+}
+.oceanChart [data-act="0"] {
+  left: 17%;
+  top: 70%;
+}
+.oceanChart [data-act="1"] {
+  left: 49%;
+  top: 29%;
+}
+.oceanChart [data-act="2"] {
+  left: 82%;
+  top: 71%;
+}
+.oceanChart button:disabled {
+  opacity: 0.72;
+}
+.dawn,
+.sagaStep,
+.saga article {
+  position: relative;
+  background: linear-gradient(125deg, #344241, #102632);
+  padding: 11px;
+  margin: 9px 0;
+  border: 1px solid #766747;
+  border-radius: 7px;
+}
+.dawn {
+  padding-top: 82px;
+  background: linear-gradient(#945331, #efb670 32%, #297284 34%, #102632 60%);
+}
+.dawn.end2 {
+  background: linear-gradient(#77415d, #f9c982 32%, #315377 34%, #151e38 60%);
+}
+.dawn.end3 {
+  background: linear-gradient(#374465, #c1cbd1 32%, #2a5470 34%, #12262f 60%);
+}
+.dawn .waterfront {
+  top: 4px;
+  left: calc(50% - 70px);
+  width: 140px;
+}
+.dawn h3 {
+  margin: 0;
+}
+.horizon {
+  position: absolute;
+  pointer-events: none;
+  left: 16%;
+  width: 70%;
+  height: 24%;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+}
+.horizon .waterfront {
+  width: 21% !important;
+  position: static !important;
+  margin-left: 4%;
+}
+.voyage.inBattle .outcome {
+  min-height: 35px;
+  background: linear-gradient(90deg, #20594e var(--hp), #091a21 var(--hp));
+  padding: 7px;
+  margin: 0;
+  color: white;
+  font: 14px r;
+}
+.voyage.inBattle #ship {
+  background: linear-gradient(90deg, #843e35 var(--hp), #091a21 var(--hp));
+}
+.inBattle [data-tile] {
+  position: relative;
+  overflow: hidden;
+}
+.inBattle .seaCharge {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: #8af2db;
+  transform-origin: left;
+}
+.seascape .splash {
+  position: absolute;
+  inset: 0 45% 0 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  z-index: 1;
+}
+.inBattle .labActions {
+  grid-template-columns: 1fr 0.65fr 1fr;
+  bottom: 0;
+}
+.inBattle .labActions #finishSea {
+  grid-column: auto;
+}
+.inBattle .seaNote {
+  height: 72px;
+  overflow: auto;
+}
+.voyage .duo button:disabled {
+  opacity: 0.72;
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  dialog:has(.inBattle) {
+    width: min(94vw, 975px);
+    padding: 9px;
+  }
+  dialog:has(.inBattle) > .line {
+    display: none;
+  }
+  .inBattle {
+    display: grid;
+    grid-template-columns: 40% 1fr;
+    gap: 6px 12px;
+  }
+  .inBattle .seascape {
+    grid-row: 1/3;
+    grid-column: 1;
+    height: 100%;
+    min-height: 110px;
+  }
+  .inBattle .duo {
+    grid-row: 3;
+    grid-column: 1;
+    margin: 0;
+  }
+  .inBattle .trialGrid {
+    grid-column: 2;
+    grid-row: 1/4;
+    margin: 0;
+  }
+  .inBattle .seaNote {
+    grid-column: 1;
+    grid-row: 4;
+    height: 58px;
+    padding: 5px;
+  }
+  .inBattle .labActions {
+    grid-column: 2;
+    grid-row: 4;
+    padding: 2px 0;
+    margin: 0;
+  }
+  .inBattle #pauseTide {
+    grid-row: 5;
+    grid-column: 1/-1;
+  }
+  .inBattle .trialGrid button {
+    flex-direction: column;
+    min-height: 70px;
+  }
+  .inBattle .seascape strong {
+    font-size: 19px;
+  }
+}
+.seascape .skiff {
+  height: 48%;
+  width: 24%;
+  bottom: 6%;
+  right: 18%;
+}
+.seascape .skiff:after {
+  display: none;
+}
+.skiff svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 4px 3px #0b142cb0);
+}
+.seascape.act1 {
+  background:
+    linear-gradient(90deg, #162338dd, #00355930),
+    url(frost.webp) center 54% / cover;
+}
+.seascape.act2 {
+  background:
+    linear-gradient(90deg, #1c1429de, #41345045),
+    url(bg.webp) center 52% / cover;
+}
+.seascape.act2.c2 {
+  background:
+    linear-gradient(90deg, #391713ee, #4d340466),
+    url(ember.webp) center 60% / cover;
+}
+.seascape.c1 .wave {
+  filter: saturate(0.6);
+}
+.seascape.c2 .wave {
+  filter: sepia(0.35);
+}
+.seascape:not(:has(.cathedral)) strong,
+.seascape:not(:has(.cathedral)) small {
+  position: relative;
+  max-width: 72%;
+  display: block;
+  text-shadow: 0 2px 4px #060e18;
+}
+.voyage .seascape .face {
+  min-height: 100%;
+}
+.voyage .duo button:disabled {
+  color: #c3d7dc;
+}
+.voyage .trialGrid small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  dialog:has(.voyage:not(.inBattle)) {
+    width: min(93vw, 950px);
+  }
+  .voyage:not(.inBattle) .seaMap {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .voyage .oceanChart {
+    max-height: 204px;
+    max-width: 430px;
+    margin: auto;
+  }
+}

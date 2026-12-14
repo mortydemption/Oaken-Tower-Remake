@@ -28,6 +28,7 @@ function glyph(k) {
 }
 let homeClock;
 function homePanel() {
+  sagaHome();
   const c = cityRead(),
     t = c.trail,
     normal = storage("runosvet", fresh()),

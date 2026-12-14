@@ -10,6 +10,7 @@ const seaStore = () => storage("rvSea", null);
 const seaOpen = () =>
   !!(
     skyBook().heroes.some(Boolean) ||
+    skyBook().mira.some(Boolean) ||
     seaStore() ||
     storage("rvHistory", []).some((r) => r.round > 4)
   );
@@ -17,28 +18,35 @@ const seaHooks = {};
 profileKeys.push("rvSea");
 profileChecks.push((d, check) => {
   if (d.rvSea) {
-    const a = d.rvSea;
-    check(
-      a.version === 1 &&
-        inRange(a.seed, 0, 4294967295) &&
-        inRange(a.step, 0, 3) &&
-        inRange(a.route, 0, 2) &&
-        inRange(a.hero, 0, seaHeroes().length - 1) &&
-        inRange(a.coins, 0, 100) &&
-        Array.isArray(a.slots) &&
-        a.slots.length === 8 &&
-        a.slots.every(
-          (x) => !x || (inRange(x.id, 0, 63) && inRange(x.l, 1, 3)),
-        ) &&
-        a.slots.some(Boolean) &&
-        inRange(a.wins, 0, 4) &&
-        ["camp", "fork", "won", "lost"].includes(a.mode) &&
-        Array.isArray(a.used) &&
-        a.used.every((i) => inRange(i, 0, 7)),
-    );
-    seaHooks.check?.(a, check);
+    check(d.rvSea.chapter == null && !d.rvSea.practice);
+    validateSea(d.rvSea, check);
   }
 });
+function validateSea(a, check) {
+  check(
+    a.version === 1 &&
+      inRange(a.rev, 0, 1e9) &&
+      !a.practice &&
+      (a.tide == null || inRange(a.tide, 0, 2)) &&
+      (a.lens == null || inRange(a.lens, 0, 7)) &&
+      inRange(a.seed, 0, 4294967295) &&
+      inRange(a.step, 0, 3) &&
+      inRange(a.route, 0, 2) &&
+      inRange(a.hero, 0, seaHeroes().length - 1) &&
+      inRange(a.coins, 0, 100) &&
+      Array.isArray(a.slots) &&
+      a.slots.length === 8 &&
+      a.slots.every(
+        (x) => !x || (inRange(x.id, 0, 63) && inRange(x.l, 1, 3)),
+      ) &&
+      a.slots.some(Boolean) &&
+      inRange(a.wins, 0, 4) &&
+      ["camp", "fork", "won", "lost"].includes(a.mode) &&
+      Array.isArray(a.used) &&
+      a.used.every((i) => inRange(i, 0, 7)),
+  );
+  seaHooks.check?.(a, check);
+}
 function seaHeroes() {
   return seaHooks.heroes?.() || heroes.slice(0, 3);
 }
@@ -76,7 +84,31 @@ function seaShop(a) {
     pool = [
       0, 4, 5, 6, 9, 12, 17, 24, 35, 37, 46, 54, 56, 50, 1, 3, 14, 19, 22, 15,
     ];
-  const list = [5, 0, 9, 6];
+  const list =
+    a.chapter == null
+      ? [5, 0, 9, 6]
+      : Array.from(
+          [
+            [
+              [5, 0, 12],
+              [9, 6, 39],
+              [17, 14, 54],
+              [6, 1, 52],
+            ],
+            [
+              [5, 1, 4],
+              [19, 14, 35],
+              [52, 37, 9],
+              [0, 3, 54],
+            ],
+            [
+              [6, 0, 12],
+              [5, 17, 4],
+              [19, 14, 9],
+              [1, 6, 54],
+            ],
+          ][a.chapter][a.step],
+        );
   while (list.length < 8) {
     const id = pool.splice(rng(pool.length), 1)[0];
     if (!list.includes(id)) list.push(id);
@@ -162,6 +194,7 @@ function seaSettle(a, r) {
   seaHooks.finish?.(a, r);
 }
 function seaSave(a) {
+  if (a.chapter != null) return sagaSave(a);
   if (a.practice) return true;
   const old = seaStore();
   if (old && old.seed === a.seed && old.rev !== a.rev) {
@@ -187,9 +220,11 @@ function seaLocation(a) {
 }
 function seaScape(a) {
   return (
-    '<div class="seascape c' +
+    '<div class="seascape act' +
+    (a?.chapter || 0) +
+    " c" +
     (a?.step || 0) +
-    '"><i></i><div class="wave"></div><div class="skiff">◢</div><strong>' +
+    '"><i></i><div class="wave"></div><div class="skiff"><svg viewBox="0 0 88 70"><path d="M39 58V2M42 8l21 3-21 5" stroke="#553b2d" fill="#af5034" stroke-width="2"/><path d="M37 9L8 48Q24 43 37 50ZM43 17Q63 26 68 47L43 48Z" fill="#edd3a0" stroke="#8b6d46"/><path d="M2 52Q41 61 86 49L67 66H21Z" fill="#251d1c" stroke="#a2754b"/><path d="M21 59L67 58" stroke-dasharray="3 4" stroke="#ffd386"/></svg></div><strong>' +
     (a ? seaLocation(a) : "Море колоколов") +
     "</strong>" +
     (a
@@ -297,7 +332,7 @@ function seaCamp(a, sel = -1, r = null) {
         "</small>"
       : "";
   modal(
-    "Карта плавания",
+    a.chapter != null ? sagaTitle(a) : "Карта плавания",
     '<section class="lab voyage">' +
       seaScape(a) +
       map +
@@ -313,18 +348,24 @@ function seaCamp(a, sel = -1, r = null) {
           "</h3><p>Побед · " +
           a.wins +
           " / 4</p>" +
-          btn("returnSea", "К причалу", "gold")
+          btn(
+            "returnSea",
+            a.chapter != null ? "Хроника" : "К причалу",
+            a.chapter != null ? "" : "gold",
+          )
         : a.mode === "fork"
-          ? '<h3>Смотрительница зовёт с моста</h3><p>За туманом поднялась мачта капитана. Кого возьмём на борт?</p><div class="duo">' +
-            btn(
-              "seaCargo",
-              "Спасти груз<small>Улучшение бесплатно. В порту останется колокол.</small>",
-            ) +
-            btn(
-              "seaRescue",
-              "Спасти жителей<small>−1 монета. Смотрительница снимет колокол.</small>",
-            ) +
-            "</div>"
+          ? a.chapter
+            ? chapterFork(a)
+            : '<h3>Смотрительница зовёт с моста</h3><p>За туманом поднялась мачта капитана. Кого возьмём на борт?</p><div class="duo">' +
+              btn(
+                "seaCargo",
+                "Спасти груз<small>Улучшение бесплатно. В порту останется колокол.</small>",
+              ) +
+              btn(
+                "seaRescue",
+                "Спасти жителей<small>−1 монета. Смотрительница снимет колокол.</small>",
+              ) +
+              "</div>"
           : "<p>" +
             (a.cathedral
               ? "Следите за отражением ячеек"
@@ -367,20 +408,27 @@ function seaCamp(a, sel = -1, r = null) {
               .join("") +
             "</div>" +
             '<div class="labActions">' +
-            btn("seaBack", "Причал") +
+            btn("seaBack", a.chapter != null ? "Хроника" : "Причал") +
             btn("seaFight", "В бой · " + a.coins + " мон.", "gold") +
             "</div>") +
       "</section>",
   );
   const refresh = (i = -1) => {
-    if (seaSave(a)) seaCamp(a, i);
+    if (seaSave(a)) {
+      seaCamp(a, i);
+      if (i >= 0)
+        dialog
+          .querySelector('[data-tile="' + i + '"]')
+          ?.scrollIntoView({ block: "center" });
+    }
   };
   seaHooks.wire?.(a, sel, refresh);
   if (ended) {
-    $("#returnSea").onclick = seaHub;
+    $("#returnSea").onclick = a.chapter != null ? () => sagaMap(a) : seaHub;
     return;
   }
   if (a.mode === "fork") {
+    if (a.chapter) return;
     [1, 2].forEach(
       (id, i) =>
         ($(i ? "#seaRescue" : "#seaCargo").onclick = () => {
@@ -434,7 +482,7 @@ function seaCamp(a, sel = -1, r = null) {
         dialog.scrollTop = top;
       }),
   );
-  $("#seaBack").onclick = seaHub;
+  $("#seaBack").onclick = a.chapter != null ? () => sagaMap(a) : seaHub;
   $("#seaFight").onclick = () => seaFight(a);
 }
 function seaFight(a, callback) {
@@ -458,9 +506,29 @@ function seaFight(a, callback) {
     {},
     false,
   );
+  dialog.querySelector(".voyage").classList.add("inBattle");
   const scene = $(".seascape"),
     tiles = [...dialog.querySelectorAll("[data-tile]")];
-  tiles.forEach((el) => (el.disabled = true));
+  const lens = g.hero === 3 ? lensOf(g) : -1;
+  if (lens >= 0) tiles[lens].classList.add("aquaLens");
+  const times = tiles.map((el, i) => {
+    el.disabled = true;
+    const at = run.events
+      .filter((e) => e.source.includes(i))
+      .map((e) => e.t * 100);
+    if (at.length)
+      el.insertAdjacentHTML("beforeend", '<i class="seaCharge"></i>');
+    return [0, ...at];
+  });
+  const bars = tiles.map((el) => el.querySelector(".seaCharge"));
+  let lastFrame = -1;
+  const label = scene.querySelector("strong");
+  if (label)
+    label.textContent = a.cathedral
+      ? "Смотритель"
+      : a.step === 3 && start.k === 1
+        ? "Варрен"
+        : foes[start.k];
   let i = 0,
     speed = 2,
     hold = false,
@@ -474,6 +542,7 @@ function seaFight(a, callback) {
     seaSettle(a, run);
     fx(run.win ? "win" : "loss");
     if (seaSave(a)) seaCamp(a, -1, run);
+    else if (a.chapter != null) sagaLobby();
     else seaHub();
   }
   $("#holdSea").onclick = (e) => {
@@ -491,18 +560,67 @@ function seaFight(a, callback) {
     e.currentTarget.textContent = "×" + speed;
   };
   $("#finishSea").onclick = finish;
-  const status = (hp, enemy) => {
-    $("#crew").textContent = "Герой · " + hp;
-    $("#ship").textContent = "Враг · " + enemy;
+  const status = (hp, enemy, guard = 0, armor = 0) => {
+    $("#crew").style.setProperty(
+      "--hp",
+      Math.min(100, (hp * 100) / start.top) + "%",
+    );
+    $("#ship").style.setProperty(
+      "--hp",
+      Math.min(100, (enemy * 100) / start.max) + "%",
+    );
+    $("#crew").textContent = "Герой · " + hp + (guard ? " ⛨ " + guard : "");
+    $("#ship").textContent = "Враг · " + enemy + (armor ? " ⛨ " + armor : "");
   };
-  status(start.hp, start.enemy);
+  status(start.hp, start.enemy, start.shield, start.armor);
   function frame(now) {
     if (done || !scene.isConnected) return;
     if (!hold && !document.hidden) time += Math.min(100, now - stamp) * speed;
     stamp = now;
+    if (!hold && Math.floor(time / 90) !== lastFrame) {
+      lastFrame = Math.floor(time / 90);
+      bars.forEach((el, k) => {
+        if (!el) return;
+        const row = times[k];
+        while (row.length > 1 && row[1] <= time) row.shift();
+        el.style.transform =
+          "scaleX(" +
+          (row.length < 2 ? 0 : (time - row[0]) / (row[1] - row[0])) +
+          ")";
+      });
+    }
     while (i < run.events.length && run.events[i].t * 100 <= time) {
       const e = run.events[i++];
-      status(e.hp, e.enemy);
+      status(e.hp, e.enemy, e.shield, e.armor);
+      if (lens >= 0 && tiles[lens].dataset.memory !== String(e.memory)) {
+        tiles[lens].dataset.memory = String(e.memory);
+        tiles[lens].innerHTML = e.memory == null ? "◯" : art(e.memory);
+      }
+      if (!subtle() && (e.attack || e.gift || e.phase)) {
+        const flare = document.createElement("div");
+        flare.className = "splash";
+        scene.append(flare);
+        const enemy = !!e.attack;
+        flare.style.background =
+          "radial-gradient(ellipse," +
+          (enemy ? "#ffb99b" : "#89fff9") +
+          ",transparent 65%)";
+        const anim = flare.animate(
+          [
+            {
+              transform: "translateX(" + (enemy ? 72 : -16) + "%) scale(.3)",
+              opacity: 0,
+            },
+            { opacity: 0.92, offset: 0.68 },
+            {
+              transform: "translateX(" + (enemy ? -26 : 65) + "%) scale(1.6)",
+              opacity: 0,
+            },
+          ],
+          { duration: 450 / Math.sqrt(speed) },
+        );
+        anim.onfinish = () => flare.remove();
+      }
       $(".seaNote").textContent = sec(e.t) + " с · " + e.detail;
       if (e.attack) spellSound(-1, { foe: start.k });
       else if (e.fired[0]?.id >= 0) spellSound(e.fired[0].id);

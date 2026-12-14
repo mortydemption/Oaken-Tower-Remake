@@ -114,8 +114,8 @@ onSea("check", (a, check) => {
 onSea(
   "panel",
   (a) =>
-    (a.step >= 2 ? captainStory(a) : "") +
-    (a.mode === "won"
+    (a.step >= 2 && !a.chapter && !a.practice ? captainStory(a) : "") +
+    (a.mode === "won" && !a.chapter && !a.practice
       ? "<p>У воды вырос причал · " + seaTokens[a.trophy] + "</p>"
       : ""),
 );
@@ -140,7 +140,7 @@ onSea("hub", (a) =>
     : "",
 );
 onSea("scene", (a) =>
-  a?.step === 3
+  !a?.cathedral && a?.chapter !== 1 && a?.step === 3
     ? '<div class="warden"><div class="face" style="--x:2;--y:1"></div><svg viewBox="0 0 90 120"><path d="M45 0v49" stroke="#bf9e6b" stroke-width="4"/><path d="M15 89Q30 80 29 61Q44 28 61 61Q60 79 75 89Z" fill="#694523" stroke="#edcc83" stroke-width="3"/><circle cx="45" cy="95" r="6" fill="#ffe1a0"/></svg></div>'
     : "",
 );

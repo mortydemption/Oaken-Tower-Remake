@@ -798,6 +798,82 @@ cases[35] = async (p, tap) => {
   );
 };
 
+cases[36] = async (p, tap) => {
+  await tap("#history");
+  await tap("#taleLink");
+  await tap('[data-storyhero="0"]');
+  const old = await p.evaluate(() => localStorage.runosvet);
+  for (let chapter = 0; chapter < 3; chapter++) {
+    for (let step = 0; step < 4; step++) {
+      if (step === 1)
+        await tap(chapter ? '[data-chapterpick="1"]' : "#seaCargo");
+      await p.evaluate(() => {
+        const a = sagaRead();
+        if (a.cargo) {
+          a.slots[0].l = 3;
+          a.cargo = false;
+        }
+        for (const i of [1, 0, 3, 2, 4, 5]) seaBuy(a, i);
+        sagaSave(a);
+        seaCamp(a);
+      });
+      await tap("#seaFight");
+      await tap("#finishSea");
+      assert(
+        await p.evaluate(() => {
+          validateProfile(profileRead());
+          return sagaRead().mode !== "lost";
+        }),
+      );
+    }
+    if (chapter === 1) {
+      await p.reload();
+      await tap("#history");
+      await tap("#taleLink");
+      await tap("#continueTale");
+    }
+    await tap("#chapterNext");
+  }
+  assert(await p.isVisible(".dawn"));
+  const before = await p.evaluate(() => localStorage.rvSaga);
+  await tap('[data-act="1"]');
+  await tap("#seaFight");
+  await tap("#finishSea");
+  await tap('[data-chapterpick="2"]');
+  assert.equal(await p.evaluate(() => localStorage.rvSaga), before);
+  assert.equal(await p.evaluate(() => localStorage.runosvet), old);
+  assert(
+    await p.evaluate(() => {
+      for (let k = 1; k <= 3; k++) {
+        const history = [];
+        for (let c = 0; c < 3; c++) {
+          const a = sagaChapter(0, 42, history);
+          for (let i = 0; i < 4; i++) {
+            if (a.mode === "fork")
+              c ? sagaChoice(a, k) : seaChoose(a, k === 1 ? 1 : 2);
+            if (a.cargo) {
+              a.slots[0].l = 3;
+              a.cargo = false;
+            }
+            for (let id of [1, 0, 3, 2, 4, 5]) seaBuy(a, id);
+            const r = trial(seaGame(a));
+            seaSettle(a, r);
+            if (!r.win) return false;
+          }
+          if (
+            a.mode !== "won" ||
+            a.history.length !== c + 1 ||
+            (c === 2 && a.endings !== 1 << (k - 1))
+          )
+            return false;
+          history.push(a.history[c]);
+        }
+      }
+      return true;
+    }),
+  );
+};
+
 (async () => {
   const browser = await (process.env.WEBKIT ? webkit : chromium).launch();
   try {
