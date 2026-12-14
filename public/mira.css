@@ -1,0 +1,30 @@
+.skyHeroes:has([data-pilot="3"]) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.skyHeroes [data-pilot="3"] i {
+  background: url(visitors.webp) 33.333% 0/400% 200%;
+}
+.aquaLens,
+.lab button.aquaLens {
+  position: relative;
+  box-shadow: inset 0 0 14px #43a5ba;
+  background: radial-gradient(
+    circle at 42% 33%,
+    #82ffff75,
+    #174863 38%,
+    #041724 51%
+  );
+}
+.aquaLens:after {
+  content: "◯";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #8cf7ff;
+  font: 27px p;
+  pointer-events: none;
+}
+body:has(#slots .aquaLens) #hero .actor {
+  filter: hue-rotate(-45deg) saturate(1.2);
+}

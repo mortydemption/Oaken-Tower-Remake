@@ -137,7 +137,7 @@ cases[23] = async (p, tap) => {
   await tap('[data-lesson="0"]');
   const rows = await p.evaluate(() =>
     syllabi.flatMap((_, j) =>
-      heroes.map((_, h) => {
+      heroes.slice(0, 3).map((_, h) => {
         const initial = gradeLesson(j, lessonGame(j, h)).ok,
           win = [];
         for (let x = 0; x < 7; x++)
@@ -633,6 +633,52 @@ cases[31] = async (p, tap) => {
   await tap("#seaDrop");
   await p.getByText("Снять вещь", { exact: true }).tap();
   assert(await p.evaluate(() => seaStore().sold));
+};
+
+cases[32] = async (p, tap) => {
+  await tap("#archive");
+  await tap("[data-academy]");
+  await tap("#tideSchool");
+  await tap("#testDepth");
+  assert(await p.isVisible(".success"));
+  await tap("#depth");
+  await tap("#testDepth");
+  assert(await p.isVisible(".success"));
+  await tap("#close");
+  assert(
+    await p.evaluate(() => {
+      const old = skyBook();
+      old.marks.fill(3);
+      writeBook(old);
+      for (let i = 0; i < 6; i++)
+        for (let t = 0; t < 3; t++) {
+          const g = embark(3);
+          g.sky = [i];
+          g.round = 4;
+          g.talents = [t, t, t];
+          g.slots[2] = { id: 12, l: 2 };
+          g.lens = 3;
+          const r = trial(g);
+          if (!r.state.gift.count || !Number.isFinite(r.state.hp)) return false;
+          bossAward(g);
+        }
+      return (
+        totalStars(skyBook()) === 54 && skyBook().mira.every((x) => x === 1)
+      );
+    }),
+  );
+  await tap("#atlas");
+  await tap('[data-pilot="3"]');
+  await tap("#sail");
+  await tap("#slots button:nth-child(4)");
+  assert(
+    await p.evaluate(
+      () =>
+        s.hero === 3 &&
+        s.lens === 3 &&
+        validateProfile(profileRead()).data.rvVoyage.hero === 3,
+    ),
+  );
 };
 
 (async () => {

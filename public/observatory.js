@@ -5,17 +5,32 @@ function skyBook() {
     marks: Array.from({ length: 18 }, (_, i) =>
       [1, 2, 3].includes(saved.marks?.[i]) ? saved.marks[i] : 0,
     ),
-    heroes: heroes.map((_, i) =>
-      [1, 2, 3].includes(saved.heroes?.[i]) ? saved.heroes[i] : 0,
+    mira: Array.from({ length: 6 }, (_, i) =>
+      [1, 2, 3].includes(saved.mira?.[i]) ? saved.mira[i] : 0,
     ),
+    heroes: heroes
+      .slice(0, 3)
+      .map((_, i) =>
+        [1, 2, 3].includes(saved.heroes?.[i]) ? saved.heroes[i] : 0,
+      ),
     emblem: validSign(saved.emblem) ? saved.emblem : null,
   };
 }
 const totalStars = (book) => book.marks.reduce((a, b) => a + b, 0);
-const starRank = (book, i) => Math.max(...book.marks.slice(i * 3, i * 3 + 3));
+const starRank = (book, i) =>
+  Math.max(book.mira?.[i] || 0, ...book.marks.slice(i * 3, i * 3 + 3));
 let skyEmblem = skyBook().emblem;
 function writeBook(book) {
   try {
+    book.byPilot = Object.fromEntries(
+      pilotIds.map((id, h) => [
+        id,
+        {
+          stars: h === 3 ? book.mira : book.marks.filter((_, i) => i % 3 === h),
+          rank: h === 3 ? Math.max(...book.mira) : book.heroes[h],
+        },
+      ]),
+    );
     localStorage.rvStars = JSON.stringify(book);
   } catch {
     toast("Браузер не сохранил награды. Проверьте свободное место.");
@@ -27,7 +42,7 @@ function writeBook(book) {
 function importStars(saved) {
   if (!saved) return;
   const book = skyBook();
-  for (const key of ["heroes", "marks"])
+  for (const key of ["heroes", "marks", "mira"])
     book[key].forEach((level, i) => {
       const incoming = saved[key]?.[i];
       if ([1, 2, 3].includes(incoming))
@@ -47,6 +62,20 @@ function bossAward(game) {
     book = skyBook(),
     h = game.hero;
   const prize = {};
+  if (h === 3 && game.sky) {
+    const i = game.sky[0];
+    if (book.mira[i] < stage) {
+      prize.stars = stage - book.mira[i];
+      if (stage > Math.max(...book.mira)) prize.legacy = stage;
+      if (!starRank(book, i)) {
+        prize.emblem = i;
+        book.emblem ??= i;
+      }
+      book.mira[i] = stage;
+      writeBook(book);
+    }
+    return prize;
+  }
   if (stage > book.heroes[h]) {
     book.heroes[h] = stage;
     prize.legacy = stage;
@@ -184,7 +213,7 @@ function openAtlas() {
   const panel = $("#skyPage");
   function paint() {
     const z = skies[i],
-      n = book.marks[3 * i + h],
+      n = h === 3 ? book.mira[i] : book.marks[3 * i + h],
       unlocked = starRank(book, i) > 0;
     panel.innerHTML =
       (resume
@@ -218,7 +247,7 @@ function openAtlas() {
             "<b>" +
             sign.name +
             "</b>" +
-            stars(book.marks[3 * k + h]) +
+            stars(h === 3 ? book.mira[k] : book.marks[3 * k + h]) +
             "</button>"
           );
         })
@@ -235,7 +264,9 @@ function openAtlas() {
             k * 50 +
             '%"></i>' +
             hero.name +
-            (book.heroes[k] === 3 ? " ♛" : "") +
+            ((k === 3 ? Math.max(...book.mira) : book.heroes[k]) === 3
+              ? " ♛"
+              : "") +
             "</button>",
         )
         .join("") +
@@ -265,7 +296,14 @@ function openAtlas() {
           (book.emblem === i ? "Снять эмблему" : "Надеть эмблему") +
           "</button>"
         : "<small>Первая звезда откроет эмблему.</small>") +
-      kitSwitch(h, kit, book.heroes[h]) +
+      (h === 3
+        ? "<small>Мира · " +
+          book.mira.reduce((a, b) => a + b, 0) +
+          " / 18 ★ · " +
+          lensText +
+          "</small>"
+        : "") +
+      kitSwitch(h, kit, h === 3 ? Math.max(...book.mira) : book.heroes[h]) +
       kitItems(h, kit) +
       departure() +
       '<button class="gold" id="sail">' +

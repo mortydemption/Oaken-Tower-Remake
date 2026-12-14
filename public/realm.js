@@ -44,6 +44,7 @@ function remember() {
   ledger.unshift({
     sky: s.sky,
     hero: s.hero,
+    pilot: pilotIds[s.hero],
     day: s.daily || dayId(),
     daily: !!s.daily,
     won: s.stage === "won",

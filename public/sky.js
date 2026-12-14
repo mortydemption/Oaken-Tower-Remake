@@ -136,7 +136,7 @@ function validSky(game) {
       path.every(validSign) &&
       Number.isInteger(game.hero) &&
       game.hero >= 0 &&
-      game.hero < 3)
+      game.hero < 4)
   );
 }
 const validSign = (i) => Number.isInteger(i) && i >= 0 && i < skies.length;

@@ -398,7 +398,7 @@ function spellSound(id, style = {}, lane = 0) {
     return cue(id === -2 ? "block" : "bloom", -0.3, 0, 0.29);
   if (id === -4 || id === -5) {
     const name =
-      id === -5 ? "veil" : ["rift", "block", "string"][style.champion];
+      id === -5 ? "veil" : ["rift", "block", "string", "veil"][style.champion];
     cue(name, -0.25, 0, 0.48, 0.84, true);
     return;
   }

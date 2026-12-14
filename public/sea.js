@@ -56,6 +56,7 @@ function seaNew(hero, seed = crypto.getRandomValues(new Uint32Array(1))[0]) {
   );
   const a = {
     version: 1,
+    pilot: pilotIds[hero],
     hero,
     seed,
     slots,

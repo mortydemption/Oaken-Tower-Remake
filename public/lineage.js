@@ -43,6 +43,13 @@ function updateCalling(event) {
     );
     return;
   }
+  if (s.hero === 3) {
+    const lens = $("#slots .aquaLens");
+    if (lens && lens.dataset.memory !== String(g.memory?.id)) {
+      lens.dataset.memory = String(g.memory?.id);
+      lens.innerHTML = g.memory ? art(g.memory.id) : "";
+    }
+  }
   const wait = Math.max(0, g.next - b.turn);
   const label = event ? spec.name + " · " + event.damage : spec.resource;
   if (event) el.dataset.flash = b.turn + 13;
@@ -60,6 +67,7 @@ function updateCalling(event) {
   }
 }
 function talentAdvice() {
+  if (s.hero === 3) return lensText;
   const slots = s.slots,
     ids = slots.filter(Boolean).map((x) => x.id);
   if (s.hero === 0) {
@@ -224,7 +232,21 @@ function giftFX(ctx, e, t, w, h, end) {
     ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
   };
-  if (i === 1) {
+  if (i === 3) {
+    for (let n = 0; n < 3; n++) {
+      ctx.beginPath();
+      ctx.ellipse(
+        x,
+        y,
+        (0.15 + t * 0.31) * h,
+        (0.04 + t * 0.09) * h,
+        n * 1.05 + t,
+        0,
+        2 * Math.PI,
+      );
+      ctx.stroke();
+    }
+  } else if (i === 1) {
     ctx.translate(w * 0.23, y);
     ctx.scale(h / 150, h / 150);
     for (let j = 0; j < 2; j++) {

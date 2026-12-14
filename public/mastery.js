@@ -112,7 +112,7 @@ function initGift(s) {
   return {
     spec,
     picks: ranks.map((r, i) => (s.round >= r ? (s.talents?.[i] ?? 0) : -1)),
-    charge: s.hero === 1 ? 0 : 1,
+    charge: s.hero === 1 || s.hero === 3 ? 0 : 1,
     next: 0,
     seen: 0,
     row: -1,
@@ -128,6 +128,7 @@ function invoke(s, b, fired) {
   const g = b.gift,
     h = s.hero;
   if (!g) return null;
+  if (h === 3) return tideGift(s, b, fired);
   const {
     spec,
     picks: [a, c, d],

@@ -205,7 +205,7 @@ onSea("wireHub", (a) =>
         designDetails({
           day: vows[x.type][0],
           round: 4,
-          hero: x.hero < 3 ? x.hero : undefined,
+          hero: x.hero,
           layout: x.slots,
           slots: x.slots.filter(Boolean),
           relics: [null, null],

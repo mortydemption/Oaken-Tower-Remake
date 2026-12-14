@@ -54,11 +54,12 @@ function validCity(c) {
     int(c.pack, Math.min(4, c.lv[4])) &&
     int(c.law, c.lv[0] > 1 ? 2 : 0) &&
     row(c.records, 3, 20) &&
-    int(c.rank, Math.min(20, Math.max(...c.records) + 1)) &&
+    int(c.rank, Math.min(20, Math.max(c.miraRank || 0, ...c.records) + 1)) &&
     (c.trail === undefined || validTrail(c.trail)) &&
     (c.lands === undefined || validLands(c.lands)) &&
     (c.crossing === undefined || validCrossing(c.crossing)) &&
     (c.siege === undefined || validSiege(c.siege)) &&
+    (c.miraRank == null || int(c.miraRank, 20)) &&
     int(c.era)
   );
 }
@@ -300,9 +301,11 @@ function cityReward(g, win) {
     g.round === 12 &&
     rank > 0 &&
     g.hero != null &&
-    rank > c.records[g.hero]
+    rank > (g.hero === 3 ? c.miraRank || 0 : c.records[g.hero])
   ) {
-    c.records[g.hero] = record = rank;
+    record = rank;
+    if (g.hero === 3) c.miraRank = rank;
+    else c.records[g.hero] = rank;
     loot[3] += rank;
     loot[2] += 10;
   }
@@ -761,7 +764,9 @@ function openCity(origin, land = null, initial = 0) {
         ">−</button><b>" +
         c.rank +
         ' / 20</b><button data-delta="1" ' +
-        (c.rank >= Math.min(20, Math.max(...c.records) + 1) ? "disabled" : "") +
+        (c.rank >= Math.min(20, Math.max(c.miraRank || 0, ...c.records) + 1)
+          ? "disabled"
+          : "") +
         ">+</button></div><p>Враги получают +" +
         c.rank * 3.5 +
         "% здоровья и +" +
@@ -770,7 +775,14 @@ function openCity(origin, land = null, initial = 0) {
         c.rank * 5 +
         "% дерева и камня.</p><p>Победите короля на выбранном рубеже, чтобы открыть следующий. Настройка действует на новые походы и Атлас до смены рубежа.</p><h2>Рекорды героев</h2>" +
         heroes
-          .map((h, j) => "<p>" + h.name + " · " + c.records[j] + " / 20</p>")
+          .map(
+            (h, j) =>
+              "<p>" +
+              h.name +
+              " · " +
+              (j === 3 ? c.miraRank || 0 : c.records[j]) +
+              " / 20</p>",
+          )
           .join("");
     const id = c.trail.trip?.id ?? choice;
     present(c, page === 4, id, selected, flash);

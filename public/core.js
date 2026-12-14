@@ -853,6 +853,11 @@ function tick(s, b) {
     attack = enemyIntent(s, b);
     ret = attack.damage;
     attack.notes = strikeEnemy(s, b, attack);
+    if (s.hero === 3 && b.gift?.reserve) {
+      b.shield += b.gift.reserve;
+      b.gift.guard += b.gift.reserve;
+      b.gift.reserve = 0;
+    }
     absorb = Math.min(b.shield, ret);
     if (s.sea && absorb) b.sea.parry = true;
     if (s.hero === 1) {

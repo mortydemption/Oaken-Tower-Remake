@@ -74,7 +74,7 @@ function validateProfile(payload) {
         ["shop", "reward", "retry", "lost", "won"].includes(g.stage),
     );
     check(
-      (g.hero == null || inRange(g.hero, 0, 2)) &&
+      (g.hero == null || inRange(g.hero, 0, g.sky ? 3 : 2)) &&
         gear(g.slots, 8, 0, 63) &&
         gear(g.relics, 2, 64, 79) &&
         Array.isArray(g.shop) &&
@@ -135,7 +135,7 @@ function validateProfile(payload) {
         Array.isArray(r.slots) &&
         gear(r.slots, r.slots.length, 0, 111) &&
         r.slots.length <= 12 &&
-        (r.hero == null || inRange(r.hero, 0, 2)) &&
+        (r.hero == null || inRange(r.hero, 0, 3)) &&
         (!r.sky || (Array.isArray(r.sky) && r.sky.every(validSign))),
     );
     if (r.layout)

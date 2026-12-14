@@ -79,6 +79,7 @@ function academy(j = 0) {
         .join("") +
       "</nav><p>Три урока на одном комплекте. Два обмена ячеек до боя. Город, поход и запас жизней не меняются.</p>" +
       heroes
+        .slice(0, 3)
         .map(
           (hero, h) =>
             '<button data-lesson="' +
@@ -94,7 +95,8 @@ function academy(j = 0) {
             "</button>",
         )
         .join("") +
-      (heroes.some((_, h) => mastered(j, h))
+      btn("tideSchool", "Мира · Две глубины") +
+      (heroes.slice(0, 3).some((_, h) => mastered(j, h))
         ? '<div class="outcome"><strong>Хроника · ' +
           syllabi[j][4] +
           "</strong>" +
@@ -110,6 +112,7 @@ function academy(j = 0) {
   dialog
     .querySelectorAll("[data-lesson]")
     .forEach((el) => (el.onclick = () => teach(j, +el.dataset.lesson)));
+  $("#tideSchool").onclick = tideSchool;
   $("#returnCodex").onclick = codex;
 }
 function teach(j, h) {

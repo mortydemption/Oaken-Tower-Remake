@@ -52,6 +52,7 @@ try {
 } catch {}
 function save() {
   try {
+    if (s.hero != null) s.pilot = pilotIds[s.hero];
     localStorage[s.sky ? "rvVoyage" : s.daily ? "rvDay" : "runosvet"] =
       JSON.stringify(s);
     localStorage.effects = +sound;
@@ -429,7 +430,10 @@ function draw() {
   $("#menu").innerHTML = icon("menu");
   $("#hero").classList.toggle(
     "crowned",
-    s.hero != null && skyBook().heroes[s.hero] === 3,
+    s.hero != null &&
+      (s.hero === 3
+        ? Math.max(...skyBook().mira)
+        : skyBook().heroes[s.hero]) === 3,
   );
   $("#monster").dataset.k = b.k;
   stats();
@@ -450,6 +454,7 @@ function draw() {
     const x = s.slots[i];
     if (x && weapon(x.id))
       el.style.setProperty("--c", colors[castSchool(i, x.id, 1)] || hue(x.id));
+    if (s.hero === 3 && lensOf(s) === i) el.classList.add("aquaLens");
     el.onclick = () => slot(i);
     if (sel >= 0 && i !== sel) {
       const { gained, lost, html } = swapPreview(i);
@@ -748,6 +753,12 @@ function buy(i, position) {
 }
 
 function slot(i) {
+  if (s.hero === 3 && !running && !s.slots[i] && sel < 0) {
+    s.lens = i;
+    draw();
+    toast("Линза · №" + (i + 1));
+    return;
+  }
   const x = s.slots[i];
   if (running) {
     if (x) {
@@ -1232,6 +1243,7 @@ function reset(dismiss = false) {
     departure() +
       '<div class="classes">' +
       heroes
+        .slice(0, 3)
         .map(
           ({ name, skill, kit, role }, i) =>
             '<button id="class' +
@@ -1271,6 +1283,7 @@ function reset(dismiss = false) {
       book.heroes.reduce((n, k) => n + Math.min(k, 2), 0) +
       " / 6</summary><small>Победите стражей в раундах 4 и 8 этим героем, чтобы открыть ещё два варианта старта. За победу над королём герой получит корону.</small>" +
       heroes
+        .slice(0, 3)
         .map(
           (h, i) =>
             "<div><b>" +
@@ -1296,7 +1309,7 @@ function reset(dismiss = false) {
           switchers.open = false;
         };
   }
-  heroes.forEach(
+  heroes.slice(0, 3).forEach(
     (_, i) =>
       ($("#class" + i).onclick = () => {
         dialog.close();
@@ -1752,7 +1765,8 @@ function transfer() {
               pendant: a.pendant,
               anchor: a.anchor,
               met: a.met || [],
-              hero: valid(a.hero, 0, 2) ? a.hero : undefined,
+              lens: a.sky && valid(a.lens, 0, 7) ? a.lens : undefined,
+              hero: valid(a.hero, 0, a.sky ? 3 : 2) ? a.hero : undefined,
               lives: a.lives,
               gold: a.gold,
               slots: a.slots.map((x) => x && { id: x.id, l: x.l }),
